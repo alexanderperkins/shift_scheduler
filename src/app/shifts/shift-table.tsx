@@ -1,3 +1,4 @@
+import { conflictsByShift, type Conflict } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 import { shiftDisplayStatus, type ShiftDisplayStatus } from "@/lib/domain/staffing-status";
 import { formatShiftRange, type FormatOptions } from "@/lib/format/shift-time";
@@ -23,13 +24,16 @@ const STATUS_BADGE: Record<ShiftDisplayStatus, { label: string; className: strin
 
 type ShiftTableProps = {
   shifts: readonly Shift[];
+  conflicts?: readonly Conflict[];
   formatOptions?: FormatOptions;
 };
 
-export function ShiftTable({ shifts, formatOptions }: ShiftTableProps) {
+export function ShiftTable({ shifts, conflicts = [], formatOptions }: ShiftTableProps) {
   if (shifts.length === 0) {
     return <p className="text-zinc-600 dark:text-zinc-400">No shifts yet.</p>;
   }
+
+  const conflictsForShift = conflictsByShift(conflicts);
 
   return (
     <table className="w-full border-collapse text-left text-sm">
@@ -46,6 +50,7 @@ export function ShiftTable({ shifts, formatOptions }: ShiftTableProps) {
         {shifts.map((shift) => {
           const status = shiftDisplayStatus(shift);
           const badge = STATUS_BADGE[status];
+          const warnings = conflictsForShift.get(shift.id) ?? [];
           return (
             <tr
               key={shift.id}
@@ -65,6 +70,15 @@ export function ShiftTable({ shifts, formatOptions }: ShiftTableProps) {
                 >
                   {badge.label}
                 </span>
+                {warnings.map(({ volunteerId, otherShiftId }) => (
+                  <span
+                    key={`${volunteerId}-${otherShiftId}`}
+                    data-conflict-with={otherShiftId}
+                    className="ml-1 inline-block rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-200"
+                  >
+                    {`Double-booked with ${otherShiftId} (${volunteerId})`}
+                  </span>
+                ))}
               </td>
             </tr>
           );
