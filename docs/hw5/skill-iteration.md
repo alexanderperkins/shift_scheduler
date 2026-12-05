@@ -21,14 +21,14 @@ The scheduler's correctness depends on a few easy-to-break rules (half-open `[st
 - Missed: TDD commit order was not checked, although the range contains `test(red)` → `feat(green)` → `refactor` commits.
 - Format: a long "Checks that passed" section before the findings, no severity scale beyond "minor". Verdict: approve.
 - It also had to correct an earlier no-argument run where the `git diff $ARGUMENTS` line looked empty: v1 gives no clear rule for the no-argument case.
-- Evidence: `session-logs/hw5-03-v1-task1-report.png`, `session-logs/v1-task1.txt`
+- Evidence: `session-logs/hw5-03-v1-task1-report.png`, `session-logs/hw5-03-v1-task1.txt`
 
 ### Task 2 (`/review` on uncommitted changes)
 - Independence: the review ran in the same session that wrote the code, and v1 itself opened with "I wrote this diff in the previous turn, so this isn't an independent review."
 - Checks: it ran only 2 shell commands; "63 tests, tsc and lint pass" was carried over from the previous turn rather than re-run.
 - Findings: 4, with file:line. One real gap (no UI test that a cancelled shift gets no badge, a CLAUDE.md edge case), one forward-looking access-control risk (badge shows volunteer ids, P3 needs role gating), two nits. Verdict: request changes.
 - Format: different from task 1 (findings first, then "Checked, no issues"); severity mixed into the text ("(nit)").
-- Evidence: `session-logs/hw5-04-v1-task2-report.png`, `session-logs/v1-task2.txt`
+- Evidence: `session-logs/hw5-04-v1-task2-report.png`, `session-logs/hw5-04-v1-task2.txt`
 
 ## Problems → changes in v2
 | # | Problem seen in v1 (evidence) | Root cause in v1 prompt | Change in v2 |
@@ -49,7 +49,7 @@ The scheduler's correctness depends on a few easy-to-break rules (half-open `[st
 - TDD evidence: confirmed every green commit for `shiftsOverlap` and `findConflicts` has a red commit before it, required edge cases are tested, no tests skipped or weakened.
 - Findings: 2 minor with file:line (`conflicts.ts:57` in-place sort, `conflicts.ts:43` loop could break early). The v1 "cross-midnight test" nit was not repeated. Verdict: APPROVE.
 - Caveat it reported itself: the checks ran on the current branch, not on the reviewed commit.
-- Evidence: `session-logs/hw5-06-v2-task1-report.png`, `session-logs/v2-task1.txt`
+- Evidence: `session-logs/hw5-06-v2-task1-report.png`, `session-logs/hw5-06-v2-task1.txt`
 
 ### Task 2 (`/review main..HEAD`)
 - Ran as a background agent (32s) after `/clear`, so independent of the session that wrote the feature.
@@ -57,7 +57,7 @@ The scheduler's correctness depends on a few easy-to-break rules (half-open `[st
 - Findings: 1 Major: no test-first evidence in history, because `d64f758` adds `conflictsByShift`, the badges, the seed shift and their tests in one commit (v1 could not see this, it only looked at the uncommitted diff). 1 Minor: React key at `shift-table.tsx:75` joins two hyphenated ids with `-`, so two different pairs could collide (new, real issue v1 missed).
 - Missed compared with v1: the missing UI test for "cancelled shift gets no badge"; v2 judged the domain-level `findConflicts` tests sufficient.
 - Verdict: APPROVE WITH NITS, although it raised a Major (the verdict rule only forbids the opposite case).
-- Evidence: `session-logs/hw5-07-v2-task2-report.png`, `session-logs/v2-task2.txt`
+- Evidence: `session-logs/hw5-07-v2-task2-report.png`, `session-logs/hw5-07-v2-task2.txt`
 
 ## v1 vs v2 results
 | Metric | v1 task 1 | v2 task 1 | v1 task 2 | v2 task 2 |
