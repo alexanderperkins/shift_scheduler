@@ -1,3 +1,7 @@
+## HW5: Custom Skill + MCP Integration
+
+All HW5 deliverables (the `/review` skill v1 and v2, GitHub MCP setup and demo, screenshots and retrospective) are indexed in [`docs/hw5/README.md`](docs/hw5/README.md).
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
