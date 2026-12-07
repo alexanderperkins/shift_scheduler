@@ -14,6 +14,7 @@ Clubs, campus events, and nonprofits schedule volunteer shifts in spreadsheets a
 3. As an organizer, I am warned when a volunteer is double-booked, so no one is scheduled twice at once.
 4. As a volunteer, I can see my assigned shifts, so I know when to show up.
 5. As an org admin, I can manage who is an organizer, so access stays controlled.
+6. As a volunteer, I can sign up for an open shift, and I am blocked if it overlaps a shift I am already on, so I never double-book myself.
 
 ## Shift fields
 id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
@@ -27,6 +28,14 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 - Two shifts conflict if they overlap in time for the same volunteer
 - Back-to-back shifts (one ends when the next starts) do not conflict
 - Cancelled shifts are ignored
+
+## Volunteer signup rules
+- Signup is blocked if the shift does not exist or is cancelled
+- Signup is blocked if the volunteer is already assigned to the shift
+- Signup is blocked if the shift is full (assigned is at least maxStaff)
+- Signup is blocked if the shift overlaps another non-cancelled shift the volunteer is assigned to, in any event
+- Back-to-back shifts do not block signup
+- Organizer assignment is not blocked; organizers are warned instead (story 3)
 
 ## Out of scope for HW4
 Database, login, and deployment come later in P3.
