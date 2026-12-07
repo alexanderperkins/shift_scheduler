@@ -30,3 +30,14 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 
 ## Out of scope for HW4
 Database, login, and deployment come later in P3.
+
+## Attendance record fields
+id, volunteerId, shiftId, checkIn, checkOut, confirmed
+
+## Service hours rules
+- Only records an organizer has confirmed, with both a check-in and a check-out, count
+- Time counts only inside the shift's window [start, end); early check-ins and late check-outs are clamped
+- Records on cancelled shifts, or on unknown shifts, are ignored
+- Overlapping or duplicate records for the same volunteer are merged, so time is never counted twice
+- A confirmed record counts even if the volunteer is not assigned to the shift
+- The total is whole minutes, rounded down once on the total
