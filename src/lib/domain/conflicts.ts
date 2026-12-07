@@ -18,7 +18,7 @@ function compareStrings(a: string, b: string): number {
 }
 
 /** Orders shifts by start instant (epoch ms), then by id to break ties deterministically. */
-function byStartThenId(a: Pick<Shift, "id" | "start">, b: Pick<Shift, "id" | "start">): number {
+export function byStartThenId(a: Pick<Shift, "id" | "start">, b: Pick<Shift, "id" | "start">): number {
   return Date.parse(a.start) - Date.parse(b.start) || compareStrings(a.id, b.id);
 }
 

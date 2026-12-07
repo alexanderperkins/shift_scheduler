@@ -1,4 +1,4 @@
-import { shiftsOverlap } from "@/lib/domain/conflicts";
+import { byStartThenId, shiftsOverlap } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 
 export type SignupBlockReason =
@@ -17,6 +17,24 @@ export type SignupCheck =
       readonly conflictingShiftIds: readonly string[];
     };
 
+/** IDs of the volunteer's other non-cancelled shifts, in any event, that overlap `target`, ordered by start then id. */
+function overlappingShiftIds(
+  shifts: readonly Shift[],
+  volunteerId: string,
+  target: Shift,
+): string[] {
+  return shifts
+    .filter(
+      (shift) =>
+        shift.id !== target.id &&
+        !shift.cancelled &&
+        shift.assignedVolunteerIds.includes(volunteerId) &&
+        shiftsOverlap(shift, target),
+    )
+    .sort(byStartThenId)
+    .map((shift) => shift.id);
+}
+
 /** Applies the PRD volunteer signup rules to signing `volunteerId` up for `shiftId`. Assumes valid shifts (validated at the boundary). */
 export function checkSignup(
   shifts: readonly Shift[],
@@ -33,16 +51,7 @@ export function checkSignup(
     return { allowed: false, reason: "shift-full" };
   }
 
-  const conflictingShiftIds = shifts
-    .filter(
-      (shift) =>
-        shift.id !== shiftId &&
-        !shift.cancelled &&
-        shift.assignedVolunteerIds.includes(volunteerId) &&
-        shiftsOverlap(shift, target),
-    )
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map((shift) => shift.id);
+  const conflictingShiftIds = overlappingShiftIds(shifts, volunteerId, target);
   if (conflictingShiftIds.length > 0) {
     return { allowed: false, reason: "overlap", conflictingShiftIds };
   }
