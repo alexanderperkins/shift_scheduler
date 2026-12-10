@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { ShiftTable } from "@/app/shifts/shift-table";
 import { getShiftRepository } from "@/lib/repositories";
 
+// Read shifts on every request so new data in the database shows up without a rebuild.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Shifts · Event Shift Scheduler",
 };
