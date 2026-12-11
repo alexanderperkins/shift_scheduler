@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findConflicts, shiftsOverlap } from "@/lib/domain/conflicts";
+import { type Conflict, conflictsByShift, findConflicts, shiftsOverlap } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 
 const DAY = "2026-12-05";
@@ -217,5 +217,45 @@ describe("findConflicts", () => {
     findConflicts(input);
 
     expect(input).toEqual(snapshot);
+  });
+});
+
+describe("conflictsByShift", () => {
+  const conflict = (volunteerId: string, first: string, second: string): Conflict => ({
+    volunteerId,
+    shiftIds: [first, second],
+  });
+
+  it("returns an empty map when there are no conflicts", () => {
+    expect(conflictsByShift([])).toEqual(new Map());
+  });
+
+  it("lists a conflict under both of its shifts, each pointing at the other shift", () => {
+    const result = conflictsByShift([conflict("v1", "a", "b")]);
+
+    expect(result.get("a")).toEqual([{ volunteerId: "v1", otherShiftId: "b" }]);
+    expect(result.get("b")).toEqual([{ volunteerId: "v1", otherShiftId: "a" }]);
+  });
+
+  it("collects every conflict of a shift in input order", () => {
+    const result = conflictsByShift([conflict("v1", "x", "y"), conflict("v2", "x", "z")]);
+
+    expect(result.get("x")).toEqual([
+      { volunteerId: "v1", otherShiftId: "y" },
+      { volunteerId: "v2", otherShiftId: "z" },
+    ]);
+  });
+
+  it("lists the same shift pair once per double-booked volunteer", () => {
+    const result = conflictsByShift([conflict("v1", "a", "b"), conflict("v2", "a", "b")]);
+
+    expect(result.get("a")).toEqual([
+      { volunteerId: "v1", otherShiftId: "b" },
+      { volunteerId: "v2", otherShiftId: "b" },
+    ]);
+  });
+
+  it("has no entry for shifts without conflicts", () => {
+    expect(conflictsByShift([conflict("v1", "a", "b")]).has("c")).toBe(false);
   });
 });
