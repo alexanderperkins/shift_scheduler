@@ -1,0 +1,197 @@
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Opus 5.5 · Claude Enterprise
+ ▝▝   ▝▝   ~\Downloads\CS6983\shift_scheduler
+
+
+❯ Use the Playwright MCP to QA the /shifts page in a real browser. The dev      
+  server is already running at http://localhost:3000.                           
+                                                                                
+  1. Open the home page and follow its link to /shifts.                         
+  2. For each row, compare the displayed status badge and the assigned/min/max  
+  numbers with the seed data in src/lib/repositories/seed-shifts.ts and the     
+  rules in src/lib/domain/staffing-status.ts.                                   
+  3. Resize the browser to phone width (375px) and check whether the table is   
+  still usable.                                                                 
+  4. Take a screenshot of the page and save it as                               
+  docs/hw5/session-logs/mcp-04-browser-view.png. If the tool saves it somewhere 
+  else, copy it there.                                                          
+  5. Write your findings to docs/hw5/mcp-demo-findings.md: what you checked,    
+  what matched, and any bugs or usability issues, each with a suggested fix.    
+                                                                                
+  Don't change any app code. Don't commit.                                      
+
+● I'll start by loading the Playwright tools and reading the seed data and
+  status rules.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Expectations are set for five shifts: setup and sorting look understaffed or
+  overstaffed, tickets and cleanup are covered, and delivery is cancelled. I'm
+  opening the browser next. · summary
+
+  Called playwright · 1 failed (ctrl+o to expand)
+
+● Chrome isn't where the Playwright MCP expects it. Let me check the MCP config
+  and whether Chrome is installed somewhere else.
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● QA is blocked until you pick a fix: Chrome, which the Playwright MCP expects,
+  isn't installed, but Edge is at C:\Program Files 
+  (x86)\Microsoft\Edge\Application\msedge.exe. · summary
+
+● Answered Claude's questions:
+  ⎿  · The Playwright MCP can't start because Google Chrome isn't installed (it 
+     looks for 
+     C:\Users\Owner\AppData\Local\Google\Chrome\Application\chrome.exe). Edge is
+     installed. How should I get a browser for the /shifts QA? → Use Edge 
+     (Recommended)
+
+● Update(.mcp.json)
+  ⎿  Added 3 lines, removed 1 line
+       7          "/c",
+       8          "npx",
+       9          "-y",
+      10 -        "@playwright/mcp@latest"                               
+      10 +        "@playwright/mcp@latest",                              
+      11 +        "--browser",                                           
+      12 +        "msedge"                                               
+      13        ],
+      14        "env": {}
+      15      }
+
+● The browser QA hasn't started yet. Playwright can't open a browser until the
+  MCP server reconnects with the new setting.
+
+  What I changed: I added "--browser", "msedge" to the playwright args in
+  .mcp.json. That file is untracked and isn't app code. Nothing was installed
+  and nothing was committed.
+
+  What you need to do: Run /mcp and reconnect playwright, or restart Claude
+  Code. Then tell me to continue and I'll do all five steps, starting from the
+  home page.
+
+  Already done: I read the seed data and the staffing rules. This is what each
+  row of /shifts should show:
+
+  ┌────────────────┬──────────┬─────────────┬──────────────┬────────────────┐
+  │     Shift      │ Assigned │   Needed    │  Expected    │ Edge case it   │
+  │                │          │  (min–max)  │    badge     │     covers     │
+  ├────────────────┼──────────┼─────────────┼──────────────┼────────────────┤
+  │ shift-setup    │ 1        │ 3–5         │ Understaffed │ below min      │
+  ├────────────────┼──────────┼─────────────┼──────────────┼────────────────┤
+  │ shift-tickets  │ 2        │ 2–4         │ Covered      │ exactly min    │
+  ├────────────────┼──────────┼─────────────┼──────────────┼────────────────┤
+  │ shift-cleanup  │ 2        │ 1–2         │ Covered      │ exactly max    │
+  ├────────────────┼──────────┼─────────────┼──────────────┼────────────────┤
+  │ shift-sorting  │ 4        │ 2–3         │ Overstaffed  │ above max      │
+  ├────────────────┼──────────┼─────────────┼──────────────┼────────────────┤
+  │                │          │             │              │ cancelled      │
+  │ shift-delivery │ 1        │ 2–4         │ Cancelled    │ overrides      │
+  │                │          │             │              │ staffing       │
+  └────────────────┴──────────┴─────────────┴──────────────┴────────────────┘
+
+  I'll check the browser against this table. One thing to watch at 375px: the
+  table in src/app/shifts/shift-table.tsx has five columns and no horizontal
+  scroll container, so the time column will probably squeeze or spill off the
+  screen on a phone.
+
+✻ Crunched for 29s · done 12:27 AM
+
+❯ /mcp                                                                          
+  ⎿  Reconnected to playwright.
+
+❯ continue                                                                      
+
+  Called playwright 2 times (ctrl+o to expand)
+
+● The home page is still the create-next-app template, with a "View shifts" link
+  added. I'll check the console, then follow the link.
+
+  Called playwright 4 times (ctrl+o to expand)
+
+● All five rows match the expected values. The times are converted correctly to
+  the browser's local zone (UTC−5): 13:00Z shows as 8:00 AM. Now I'll check
+  phone width.
+
+  Called playwright 3 times (ctrl+o to expand)
+
+● The table fits without horizontal scroll, but the time column is squeezed to
+  51px and each row is 157px tall. I'll check the screenshot to see how it
+  looks.
+
+  Read 1 file (ctrl+o to expand)
+
+● I have everything I need. Now I'll write the findings.
+
+● Write(docs\hw5\mcp-demo-findings.md)
+  ⎿  Wrote 67 lines to docs\hw5\mcp-demo-findings.md
+      1 # MCP demo: browser QA of `/shifts`
+      2 
+      3 QA of the `/shifts` page in a real browser through the Playwright
+         MCP server (`@playwright/mcp`, Microsoft Edge), run against the
+        dev server at `http://localhost:3000` on 2026-12-07. No app code
+        was changed.
+      4 
+      5 Screenshot (375px wide, full page): [`session-logs/mcp-04-browser
+        -view.png`](session-logs/mcp-04-browser-view.png)
+      6 
+     … +61 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Every row on /shifts shows the right status badge and numbers, and I found no
+  bugs, but the page is hard to read on a phone.
+
+  What I checked: I opened the home page and followed its "View shifts" link to
+  /shifts. For all 5 rows, the assigned count, the min–max range and the badge
+  match the seed data and the staffing rules:
+
+  ┌────────────────┬───────────────────────┬────────────────────────────────┐
+  │     Shift      │         Shows         │         Case it covers         │
+  ├────────────────┼───────────────────────┼────────────────────────────────┤
+  │ shift-setup    │ 1 · 3–5 ·             │ below min                      │
+  │                │ Understaffed          │                                │
+  ├────────────────┼───────────────────────┼────────────────────────────────┤
+  │ shift-tickets  │ 2 · 2–4 · Covered     │ exactly min                    │
+  ├────────────────┼───────────────────────┼────────────────────────────────┤
+  │ shift-cleanup  │ 2 · 1–2 · Covered     │ exactly max                    │
+  ├────────────────┼───────────────────────┼────────────────────────────────┤
+  │ shift-sorting  │ 4 · 2–3 · Overstaffed │ above max                      │
+  ├────────────────┼───────────────────────┼────────────────────────────────┤
+  │ shift-delivery │ 1 · 2–4 · Cancelled   │ cancelled wins over            │
+  │                │                       │ understaffed                   │
+  └────────────────┴───────────────────────┴────────────────────────────────┘
+
+  Times are shown in local time and are correct. There were no console errors.
+
+  At 375px: the table fits without scrolling sideways and every badge is
+  visible, so it's usable. But the Time column is only about 51px wide, so each
+  time range wraps onto 5–6 lines and only about 4 shifts fit on a screen. You
+  can see this in docs/hw5/session-logs/mcp-04-browser-view.png; Playwright
+  saved it straight there.
+
+  Usability issues (docs/hw5/mcp-demo-findings.md has a suggested fix for each):
+  1. Phone layout (medium): the squeezed Time column above. Fix: show each shift
+     as a card on small screens, or keep the times on one line and let the
+     table scroll sideways.
+  2. No timezone shown (medium): times are in local time, but the page doesn't
+     say which zone.
+  3. No shift names (low): the Event column shows slugs like spring-fair, so
+     rows can only be told apart by time.
+  4. Cancelled row is hard to read (low): its grey text is below the WCAG AA
+     contrast minimum.
+  5. Home page is still the Next.js starter template (low): "View shifts" is the
+     only part that belongs to this app.
+
+  Other changes in the working tree:
+  - I edited .mcp.json to use Edge, as you chose.
+  - The Playwright MCP created a .playwright-mcp/ folder of snapshots and
+    console logs. You probably want to add it to .gitignore or delete it before
+    committing.
+
+  I didn't change any app code and didn't commit anything.
+
+✻ Crunched for 1m 14s · done 12:31 AM
+
+※ recap: The browser QA of /shifts is finished: all five rows match the seed data, and the mobile and readability issues are written up in docs/hw5/mcp-demo-findings.md. Next, decide whether to delete or gitignore the .playwright-mcp/ folder before committing. (turn off recaps in /config)
