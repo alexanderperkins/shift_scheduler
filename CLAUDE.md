@@ -9,7 +9,9 @@ Guidance for Claude Code when working in this repository.
 
 Event Shift Scheduler: organizers create shifts with staffing limits, assign volunteers, and see coverage status and double-booking warnings. Volunteers see their own shifts. The PRD above is the source of truth for behavior. If a request conflicts with it, ask before going ahead.
 
-Status: HW4 in progress. Done: staffing status (`src/lib/domain/staffing-status.ts`), conflict detection (domain: `src/lib/domain/conflicts.ts`), an in-memory shift repository with seed data (`src/lib/repositories/`), and the `/shifts` list page. Not started: the conflict warning in the UI, shift creation, the volunteer view, and org admin. HW4 covers domain logic and UI with no database, login, or deployment. Those come in P3.
+Status: HW4 and HW5 done; P3 in progress. Done: staffing status (`src/lib/domain/staffing-status.ts`), conflict detection (domain: `src/lib/domain/conflicts.ts`), service hours calculation (domain: `src/lib/domain/service-hours.ts`, with the `AttendanceRecord` type in `attendance.ts`),
+the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), an in-memory shift repository with seed data (`src/lib/repositories/`), and the `/shifts` list page with double-booking warning badges. Not started: an
+attendance repository and the hours UI, the signup repository method, Server Action, and UI, shift creation, the volunteer view, and org admin.
 
 ## Context management
 

@@ -18,7 +18,7 @@ function compareStrings(a: string, b: string): number {
 }
 
 /** Orders shifts by start instant (epoch ms), then by id to break ties deterministically. */
-function byStartThenId(a: Pick<Shift, "id" | "start">, b: Pick<Shift, "id" | "start">): number {
+export function byStartThenId(a: Pick<Shift, "id" | "start">, b: Pick<Shift, "id" | "start">): number {
   return Date.parse(a.start) - Date.parse(b.start) || compareStrings(a.id, b.id);
 }
 
@@ -56,4 +56,22 @@ export function findConflicts(shifts: readonly Shift[]): Conflict[] {
     .flatMap(([volunteerId, volunteerShifts]) =>
       overlappingPairs(volunteerId, volunteerShifts.sort(byStartThenId)),
     );
+}
+
+export type ShiftConflict = {
+  readonly volunteerId: string;
+  readonly otherShiftId: string;
+};
+
+/** Indexes conflicts by shift: each pair appears under both of its shifts, pointing at the other one. */
+export function conflictsByShift(conflicts: readonly Conflict[]): Map<string, ShiftConflict[]> {
+  const byShift = new Map<string, ShiftConflict[]>();
+  const add = (shiftId: string, entry: ShiftConflict) => {
+    byShift.set(shiftId, [...(byShift.get(shiftId) ?? []), entry]);
+  };
+  for (const { volunteerId, shiftIds: [first, second] } of conflicts) {
+    add(first, { volunteerId, otherShiftId: second });
+    add(second, { volunteerId, otherShiftId: first });
+  }
+  return byShift;
 }

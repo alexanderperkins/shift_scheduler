@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ShiftTable } from "@/app/shifts/shift-table";
+import { findConflicts } from "@/lib/domain/conflicts";
 import { getShiftRepository } from "@/lib/repositories";
 
 // Read shifts on every request so new data in the database shows up without a rebuild.
@@ -15,7 +16,7 @@ export default async function ShiftsPage() {
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10">
       <h1 className="mb-6 text-2xl font-semibold">Shifts</h1>
-      <ShiftTable shifts={shifts} />
+      <ShiftTable shifts={shifts} conflicts={findConflicts(shifts)} />
     </main>
   );
 }
