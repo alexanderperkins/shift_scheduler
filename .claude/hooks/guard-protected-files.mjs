@@ -29,10 +29,13 @@ export function findBlockReason(repoPath, mergedMigrations) {
   if (/^\.env(\..*)?$/i.test(base) && base.toLowerCase() !== ".env.example") {
     return `${repoPath} is an environment file. Never edit or commit .env files; ask the user to change it.`;
   }
+  // Compare case-insensitively: on Windows and macOS, Prisma/Migrations/... is the same folder.
   const prefix = `${MIGRATIONS_DIR}/`;
-  if (repoPath.startsWith(prefix)) {
-    const folder = repoPath.slice(prefix.length).split("/")[0];
-    if (repoPath.slice(prefix.length).includes("/") && mergedMigrations.includes(folder)) {
+  const lower = repoPath.toLowerCase();
+  if (lower.startsWith(prefix)) {
+    const rest = repoPath.slice(prefix.length);
+    const folder = rest.split("/")[0].toLowerCase();
+    if (rest.includes("/") && mergedMigrations.some((name) => name.toLowerCase() === folder)) {
       return `${repoPath} belongs to migration ${folder}, which is already on main. Add a new migration instead (npm run db:migrate -- --name x).`;
     }
   }
@@ -41,23 +44,25 @@ export function findBlockReason(repoPath, mergedMigrations) {
 
 /**
  * Lists migration folder names on main (origin/main first, then local main).
+ * If neither ref exists, falls back to the migrations committed on HEAD, so a missing main
+ * never silently unblocks every migration, and reports which ref it used.
  * @param {string} projectDir
- * @returns {string[]}
+ * @returns {{ ref: string | null, migrations: string[] }}
  */
 export function listMergedMigrations(projectDir) {
-  for (const ref of ["origin/main", "main"]) {
+  for (const ref of ["origin/main", "main", "HEAD"]) {
     try {
       const out = execFileSync("git", ["ls-tree", "-d", "--name-only", `${ref}:${MIGRATIONS_DIR}`], {
         cwd: projectDir,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       });
-      return out.split("\n").map((line) => line.trim()).filter(Boolean);
+      return { ref, migrations: out.split("\n").map((line) => line.trim()).filter(Boolean) };
     } catch {
       // try the next ref
     }
   }
-  return [];
+  return { ref: null, migrations: [] };
 }
 
 /**
@@ -75,26 +80,44 @@ export function extractFilePaths(payload) {
     .filter((value) => typeof value === "string" && value.length > 0);
 }
 
-async function readStdin() {
-  let data = "";
-  for await (const chunk of process.stdin) data += chunk;
-  return data;
+/**
+ * Decides what the hook does with one PreToolUse payload.
+ * @param {unknown} payload
+ * @param {string} projectDir
+ * @param {(dir: string) => { ref: string | null, migrations: string[] }} [list]
+ * @returns {{ block: string | null, warning: string | null }}
+ */
+export function evaluate(payload, projectDir, list = listMergedMigrations) {
+  const filePaths = extractFilePaths(payload);
+  if (filePaths.length === 0) return { block: null, warning: null };
+
+  const { ref, migrations } = list(projectDir);
+  const warning =
+    ref === "origin/main" || ref === "main"
+      ? null
+      : `guard-protected-files: no main branch found, so it is protecting ${
+          ref ? "the migrations committed on HEAD" : "no migrations"
+        } instead. Run \`git fetch origin main\`.`;
+  for (const filePath of filePaths) {
+    const reason = findBlockReason(toRepoPath(filePath, projectDir), migrations);
+    if (reason) return { block: `Blocked by .claude/hooks/guard-protected-files.mjs: ${reason}`, warning };
+  }
+  return { block: null, warning };
 }
 
+/* v8 ignore start -- stdin/stdout entry point, run as a process by the hook tests and by hand */
 async function main() {
-  const payload = JSON.parse((await readStdin()) || "{}");
+  let data = "";
+  for await (const chunk of process.stdin) data += chunk;
+  const payload = JSON.parse(data || "{}");
   const projectDir = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
-  const filePaths = extractFilePaths(payload);
-  if (filePaths.length === 0) return;
-
-  const merged = listMergedMigrations(projectDir);
-  for (const filePath of filePaths) {
-    const reason = findBlockReason(toRepoPath(filePath, projectDir), merged);
-    if (reason) {
-      process.stderr.write(`Blocked by .claude/hooks/guard-protected-files.mjs: ${reason}\n`);
-      process.exit(2);
-    }
+  const { block, warning } = evaluate(payload, projectDir);
+  if (block) {
+    process.stderr.write(`${block}\n`);
+    process.exit(2);
   }
+  // A systemMessage is shown to the user without blocking the edit.
+  if (warning) process.stdout.write(JSON.stringify({ systemMessage: warning }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -103,3 +126,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   });
 }
+/* v8 ignore stop */
