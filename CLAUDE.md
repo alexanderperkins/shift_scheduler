@@ -101,7 +101,7 @@ npm run db:studio                 # browse the database
 
 ## Hooks and guardrails
 
-**Git pre-commit (Gitleaks).** `npm install` runs the `prepare` script, which points `core.hooksPath` at `.githooks/`. `.githooks/pre-commit` runs `gitleaks git --pre-commit --staged` and blocks the commit if a secret is staged. Install the Gitleaks binary first (`winget install Gitleaks.Gitleaks`, `brew install gitleaks`, or a release from GitHub); without it the hook blocks every commit and says how to install it. CI runs the same scan over the full history in `.github/workflows/gitleaks.yml`. Never bypass it with `--no-verify`; if it flags a false positive, add a `gitleaks:allow` comment on that line and explain why in the PR.
+**Git pre-commit (secretlint).** `npm install` installs secretlint (devDependency) and runs the `prepare` script, which points `core.hooksPath` at `.githooks/` (it silently skips where there is no git repo, e.g. Vercel builds). `.githooks/pre-commit` runs `scripts/secretlint-staged.mjs`, which scans the staged files with the recommended rule preset (`.secretlintrc.json`, ignores in `.secretlintignore`) and blocks the commit if a secret is found. No separate install is needed. `npm run secretlint` scans the whole repo. CI also runs Gitleaks over the full history in `.github/workflows/gitleaks.yml` as a second layer. Never bypass the hook with `--no-verify`; if it flags a false positive, add a `// secretlint-disable-line` comment and explain why in the PR.
 
 **Claude Code hooks** live in `.claude/settings.json` and call Node scripts in `.claude/hooks/`:
 

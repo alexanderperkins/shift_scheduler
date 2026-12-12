@@ -9,10 +9,11 @@
     "lint": "eslint",
     "test": "vitest run",
     "postinstall": "prisma generate",
-    "prepare": "git config core.hooksPath .githooks",
+    "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\"",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "secretlint": "secretlint \"**/*\""
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -22,6 +23,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
@@ -30,6 +32,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prisma": "^7.10.1",
+    "secretlint": "^14.1.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",
