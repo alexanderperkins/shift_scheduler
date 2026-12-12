@@ -34,6 +34,7 @@ npm run dev                       # dev server at http://localhost:3000
 npm run build                     # production build
 npm run lint                      # ESLint
 npm test                          # vitest run (single pass)
+npm run test:coverage             # tests + coverage report (text + coverage/index.html)
 npx vitest run tests/unit/x.test.ts   # one file
 npx vitest run -t "name"          # tests matching a name
 npx tsc --noEmit                  # type-check
@@ -101,17 +102,17 @@ npm run db:studio                 # browse the database
 
 ## Hooks and guardrails
 
-**Git pre-commit (secretlint).** `npm install` installs secretlint (devDependency) and runs the `prepare` script, which points `core.hooksPath` at `.githooks/` (it silently skips where there is no git repo, e.g. Vercel builds). `.githooks/pre-commit` runs `scripts/secretlint-staged.mjs`, which scans the staged files with the recommended rule preset (`.secretlintrc.json`, ignores in `.secretlintignore`) and blocks the commit if a secret is found. No separate install is needed. `npm run secretlint` scans the whole repo. CI also runs Gitleaks over the full history in `.github/workflows/gitleaks.yml` as a second layer. Never bypass the hook with `--no-verify`; if it flags a false positive, add a `// secretlint-disable-line` comment and explain why in the PR.
+**Git pre-commit (secretlint).** `npm install` installs secretlint (devDependency) and runs the `prepare` script, which points `core.hooksPath` at `.githooks/` (it silently skips where there is no git repo, e.g. Vercel builds). `.githooks/pre-commit` runs `scripts/secretlint-staged.mjs`, which copies the staged content (what git will actually commit, not the working tree) into a temp folder and scans it with the recommended rule preset (`.secretlintrc.json`, ignores in `.secretlintignore`) and blocks the commit if a secret is found. No separate install is needed. `npm run secretlint` scans the whole repo. CI also runs Gitleaks over the full history in `.github/workflows/gitleaks.yml` as a second layer. Never bypass the hook with `--no-verify`; if it flags a false positive, add a `// secretlint-disable-line` comment and explain why in the PR.
 
 **Claude Code hooks** live in `.claude/settings.json` and call Node scripts in `.claude/hooks/`:
 
 | Event | Script | What it does |
 |---|---|---|
-| `PreToolUse` (Edit, MultiEdit, Write, NotebookEdit) | `guard-protected-files.mjs` | Blocks edits to `.env` and `.env.*` (except `.env.example`) and to any file in a migration folder that is already on `main` (`origin/main`, falling back to local `main`). Exit code 2 shows Claude the reason. |
+| `PreToolUse` (Edit, MultiEdit, Write, NotebookEdit) | `guard-protected-files.mjs` | Blocks edits to `.env` and `.env.*` (except `.env.example`) and to any file in a migration folder that is already on `main` (`origin/main`, then local `main`; if neither exists it protects the migrations on `HEAD` and warns). Paths are compared case-insensitively. Exit code 2 shows Claude the reason. |
 | `PostToolUse` (Edit, MultiEdit, Write) | `lint-edited-file.mjs` | Runs `eslint --fix` on the edited JS/TS file. Errors ESLint can't fix go back to Claude to fix. (Prettier is not installed, so there is no format step yet.) |
 | `Stop` | `run-tests-on-stop.mjs` | Runs `npm test` when Claude finishes. On failure it shows Claude the last 60 lines and keeps it working; if it is already continuing because of this hook (`stop_hook_active`), it lets Claude stop so it can't loop. |
 
-The guard's rules are unit-tested in `tests/unit/guard-protected-files.test.ts`. The guard only covers Claude's file-edit tools, not shell commands, so the `.env` read denies in `permissions` still matter. To try a hook by hand, pipe a payload into it, for example `echo '{"tool_input":{"file_path":".env"}}' | node .claude/hooks/guard-protected-files.mjs`.
+Each script exports its logic and keeps only a thin stdin/stdout entry point. Tests: `tests/unit/guard-protected-files.test.ts`, `tests/integration/claude-hooks.test.ts` (lint and Stop hooks) and `tests/integration/secretlint-staged.test.ts` (pre-commit scan, including the staged-then-edited case). `npm run test:coverage` covers `src/`, `.claude/hooks/` and `scripts/`. The guard only covers Claude's file-edit tools, not shell commands, so the `.env` read denies in `permissions` still matter. To try a hook by hand, pipe a payload into it, for example `echo '{"tool_input":{"file_path":".env"}}' | node .claude/hooks/guard-protected-files.mjs`.
 
 ## Security notes (OWASP awareness)
 
