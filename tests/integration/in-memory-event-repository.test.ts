@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import type { OrgEvent } from "@/lib/domain/event";
+import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
+
+function makeEvent(id: string, overrides: Partial<OrgEvent> = {}): OrgEvent {
+  return { id, orgId: "org-1", name: id, category: "OTHER", address: null, ...overrides };
+}
+
+function repoWith(seed: OrgEvent[] = []) {
+  let n = 0;
+  return createInMemoryEventRepository(seed, { newId: () => `new-${++n}` });
+}
+
+describe("in-memory EventRepository", () => {
+  it("lists one org's events ordered by name, then id", async () => {
+    const repo = repoWith([
+      makeEvent("e3", { name: "Park Cleanup" }),
+      makeEvent("e2", { name: "Food Drive", orgId: "org-2" }),
+      makeEvent("e1", { name: "Bake Sale" }),
+    ]);
+
+    expect((await repo.listByOrg("org-1")).map((e) => e.id)).toEqual(["e1", "e3"]);
+  });
+
+  it("gets an event by id, or null when there is none", async () => {
+    const repo = repoWith([makeEvent("e1")]);
+
+    expect(await repo.get("e1")).toEqual(makeEvent("e1"));
+    expect(await repo.get("missing")).toBeNull();
+  });
+
+  it("creates an event in an org with a new id", async () => {
+    const repo = repoWith();
+
+    const created = await repo.create("org-1", {
+      name: "Gala",
+      category: "FUNDRAISING",
+      address: null,
+    });
+
+    expect(created).toEqual({
+      id: "new-1",
+      orgId: "org-1",
+      name: "Gala",
+      category: "FUNDRAISING",
+      address: null,
+    });
+    expect(await repo.listByOrg("org-1")).toEqual([created]);
+  });
+
+  it("updates name, category and address but never the org", async () => {
+    const repo = repoWith([makeEvent("e1")]);
+
+    const updated = await repo.update("e1", {
+      name: "Renamed",
+      category: "SPORTS",
+      address: "1 Main St",
+    });
+
+    expect(updated).toEqual({
+      id: "e1",
+      orgId: "org-1",
+      name: "Renamed",
+      category: "SPORTS",
+      address: "1 Main St",
+    });
+    expect(await repo.get("e1")).toEqual(updated);
+  });
+
+  it("rejects an update to an event that does not exist", async () => {
+    await expect(
+      repoWith().update("missing", { name: "x", category: "OTHER", address: null }),
+    ).rejects.toThrow("Event missing not found");
+  });
+
+  it("does not let callers alter stored events by mutating results or the seed", async () => {
+    const seed = [makeEvent("e1")];
+    const repo = repoWith(seed);
+
+    seed.push(makeEvent("e2"));
+    const [first] = await repo.listByOrg("org-1");
+    (first as { name: string }).name = "hacked";
+
+    expect((await repo.listByOrg("org-1")).map((e) => [e.id, e.name])).toEqual([["e1", "e1"]]);
+  });
+});

@@ -69,3 +69,89 @@ describe("in-memory ShiftRepository.listAll", () => {
     expect((await repo.listAll()).map((s) => s.id)).toEqual(["s1"]);
   });
 });
+
+describe("in-memory ShiftRepository writes", () => {
+  const input = {
+    start: "2026-12-19T14:00:00.000Z",
+    end: "2026-12-19T17:00:00.000Z",
+    minStaff: 2,
+    maxStaff: 4,
+  };
+
+  function repoWith(seed: Shift[] = []) {
+    let n = 0;
+    return createInMemoryShiftRepository(seed, { newId: () => `new-${++n}` });
+  }
+
+  it("lists one event's shifts ordered by start, then id", async () => {
+    const repo = repoWith([
+      makeShift("b", "2026-12-01T09:00:00.000Z"),
+      makeShift("other", "2026-12-01T08:00:00.000Z", { eventId: "e2" }),
+      makeShift("a", "2026-12-01T09:00:00.000Z"),
+    ]);
+
+    expect((await repo.listByEvent("e1")).map((s) => s.id)).toEqual(["a", "b"]);
+  });
+
+  it("gets a shift by id, or null when there is none", async () => {
+    const repo = repoWith([makeShift("s1", "2026-12-01T09:00:00.000Z")]);
+
+    expect((await repo.get("s1"))?.id).toBe("s1");
+    expect(await repo.get("missing")).toBeNull();
+  });
+
+  it("creates an uncancelled shift with no volunteers and a new id", async () => {
+    const repo = repoWith();
+
+    const created = await repo.create("e1", input);
+
+    expect(created).toEqual({
+      id: "new-1",
+      eventId: "e1",
+      ...input,
+      cancelled: false,
+      assignedVolunteerIds: [],
+    });
+    expect(await repo.listByEvent("e1")).toEqual([created]);
+  });
+
+  it("updates times and staffing but keeps volunteers and the cancelled flag", async () => {
+    const repo = repoWith([
+      makeShift("s1", "2026-12-01T09:00:00.000Z", { assignedVolunteerIds: ["v1", "v2"] }),
+    ]);
+
+    const updated = await repo.update("s1", input);
+
+    expect(updated).toEqual({
+      id: "s1",
+      eventId: "e1",
+      ...input,
+      cancelled: false,
+      assignedVolunteerIds: ["v1", "v2"],
+    });
+    expect(await repo.get("s1")).toEqual(updated);
+  });
+
+  it("cancels a shift by setting cancelled = true and keeps it on record", async () => {
+    const repo = repoWith([makeShift("s1", "2026-12-01T09:00:00.000Z")]);
+
+    await repo.setCancelled("s1", true);
+
+    const all = await repo.listAll();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: "s1", cancelled: true, assignedVolunteerIds: ["v1"] });
+  });
+
+  it("restores a cancelled shift", async () => {
+    const repo = repoWith([makeShift("s1", "2026-12-01T09:00:00.000Z", { cancelled: true })]);
+
+    expect((await repo.setCancelled("s1", false)).cancelled).toBe(false);
+  });
+
+  it("rejects writes to a shift that does not exist", async () => {
+    const repo = repoWith();
+
+    await expect(repo.update("missing", input)).rejects.toThrow("Shift missing not found");
+    await expect(repo.setCancelled("missing", true)).rejects.toThrow("Shift missing not found");
+  });
+});

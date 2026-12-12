@@ -1,3 +1,4 @@
+import { byStartThenId } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
@@ -5,18 +6,56 @@ function copyShift(shift: Shift): Shift {
   return { ...shift, assignedVolunteerIds: [...shift.assignedVolunteerIds] };
 }
 
-function byStartThenId(a: Shift, b: Shift): number {
-  const diff = Date.parse(a.start) - Date.parse(b.start);
-  if (diff !== 0) return diff;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
+export type InMemoryOptions = {
+  /** Makes ids for new rows. Tests inject a counter so ids are deterministic. */
+  newId?: () => string;
+};
 
-export function createInMemoryShiftRepository(seed: readonly Shift[]): ShiftRepository {
-  const shifts = seed.map(copyShift);
+export function createInMemoryShiftRepository(
+  seed: readonly Shift[],
+  { newId = () => crypto.randomUUID() }: InMemoryOptions = {},
+): ShiftRepository {
+  const shifts = new Map(seed.map((shift) => [shift.id, copyShift(shift)]));
+
+  function sorted(list: Iterable<Shift>): Shift[] {
+    return [...list].map(copyShift).sort(byStartThenId);
+  }
+
+  function replace(id: string, change: (shift: Shift) => Shift): Shift {
+    const current = shifts.get(id);
+    if (!current) throw new Error(`Shift ${id} not found`);
+    const next = change(current);
+    shifts.set(id, next);
+    return copyShift(next);
+  }
 
   return {
     async listAll() {
-      return shifts.map(copyShift).sort(byStartThenId);
+      return sorted(shifts.values());
+    },
+    async listByEvent(eventId) {
+      return sorted([...shifts.values()].filter((shift) => shift.eventId === eventId));
+    },
+    async get(id) {
+      const shift = shifts.get(id);
+      return shift ? copyShift(shift) : null;
+    },
+    async create(eventId, input) {
+      const shift: Shift = {
+        id: newId(),
+        eventId,
+        ...input,
+        cancelled: false,
+        assignedVolunteerIds: [],
+      };
+      shifts.set(shift.id, shift);
+      return copyShift(shift);
+    },
+    async update(id, input) {
+      return replace(id, (shift) => ({ ...shift, ...input }));
+    },
+    async setCancelled(id, cancelled) {
+      return replace(id, (shift) => ({ ...shift, cancelled }));
     },
   };
 }

@@ -1,0 +1,62 @@
+import { notFound } from "next/navigation";
+import { EventForm } from "@/app/organizer/_components/event-form";
+import { NoAccess } from "@/app/organizer/_components/no-access";
+import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
+import { RulesCard } from "@/app/organizer/_components/rules-card";
+import { ShiftForm } from "@/app/organizer/_components/shift-form";
+import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
+import { card, cardTitle } from "@/app/organizer/_components/styles";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { canManageEvents } from "@/lib/domain/permissions";
+import { summarizeStaffing } from "@/lib/domain/staffing-summary";
+import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+
+// Read on every request so saved changes show up immediately.
+export const dynamic = "force-dynamic";
+
+type EventPageProps = {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ shift?: string | string[] }>;
+};
+
+export default async function EventPage({ params, searchParams }: EventPageProps) {
+  const [{ eventId }, query, user] = await Promise.all([params, searchParams, getCurrentUser()]);
+  const event = await getEventRepository().get(eventId);
+  if (!event) notFound();
+  // Checked on the server against the org stored on the event, not anything the browser sent.
+  if (!canManageEvents(user, event.orgId)) return <NoAccess />;
+
+  const shifts = await getShiftRepository().listByEvent(event.id);
+  const editingId = typeof query.shift === "string" ? query.shift : undefined;
+  const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
+  const latestEnd = shifts
+    .filter((s) => !s.cancelled)
+    .reduce<string | undefined>((max, s) => (!max || Date.parse(s.end) > Date.parse(max) ? s.end : max), undefined);
+  const activeCount = shifts.filter((s) => !s.cancelled).length;
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+      <p className="m-0 -mb-2 text-xs text-ops-muted lg:col-span-2">Events / {event.name}</p>
+      <h1 className="m-0 text-[clamp(24px,3vw,30px)] leading-tight font-semibold lg:col-span-2">
+        {event.name}
+      </h1>
+      <div className="grid content-start gap-4">
+        <EventForm key={event.id} event={event} />
+        <ShiftForm eventId={event.id} shift={editing} suggestedStart={latestEnd} />
+        <RulesCard />
+      </div>
+      <section className={`${card} self-start`} aria-labelledby="h-shifts">
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <h2 id="h-shifts" className={cardTitle}>
+            Shifts
+          </h2>
+          <p className="m-0 flex-1 text-xs text-ops-muted">
+            {`${activeCount} active · ${shifts.length - activeCount} cancelled`}
+          </p>
+        </div>
+        <StaffingStats summary={summarizeStaffing(shifts)} />
+        <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
+      </section>
+    </div>
+  );
+}

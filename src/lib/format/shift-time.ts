@@ -31,3 +31,21 @@ export function formatShiftRange(start: string, end: string, options: FormatOpti
     ? `${startDay}, ${startTime} – ${endTime}`
     : `${startDay}, ${startTime} – ${endDay}, ${endTime}`;
 }
+
+/** Formats a shift's local day, such as "Sat, Dec 19". */
+export function formatShiftDay(start: string, options: FormatOptions = {}): string {
+  const { timeZone, locale } = options;
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(start));
+}
+
+/** Formats a shift's local start and end clock times, such as "2:00 PM – 5:30 PM". */
+export function formatTimeRange(start: string, end: string, options: FormatOptions = {}): string {
+  const { timeZone, locale } = options;
+  const time = new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+  return `${time.format(new Date(start))} – ${time.format(new Date(end))}`;
+}

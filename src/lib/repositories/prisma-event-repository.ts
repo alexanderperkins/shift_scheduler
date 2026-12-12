@@ -1,0 +1,70 @@
+import type { Prisma } from "@/generated/prisma/client";
+import type { EventCategory, OrgEvent } from "@/lib/domain/event";
+import type { EventInput } from "@/lib/domain/event-input";
+import type { EventRepository } from "@/lib/repositories/event-repository";
+
+/** The columns this repository reads from the `Event` table: only what the organizer UI needs. */
+export type EventRow = {
+  id: string;
+  orgId: string;
+  name: string;
+  category: EventCategory;
+  address: string | null;
+};
+
+const select = {
+  id: true,
+  orgId: true,
+  name: true,
+  category: true,
+  address: true,
+} satisfies Prisma.EventSelect;
+
+const order = [{ name: "asc" }, { id: "asc" }] satisfies Prisma.EventOrderByWithRelationInput[];
+
+/** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
+export interface EventRowSource {
+  event: {
+    findMany(args: {
+      where: { orgId: string };
+      orderBy: typeof order;
+      select: typeof select;
+    }): Promise<EventRow[]>;
+    findUnique(args: { where: { id: string }; select: typeof select }): Promise<EventRow | null>;
+    create(args: { data: EventInput & { orgId: string }; select: typeof select }): Promise<EventRow>;
+    update(args: {
+      where: { id: string };
+      data: EventInput;
+      select: typeof select;
+    }): Promise<EventRow>;
+  };
+}
+
+function toEvent(row: EventRow): OrgEvent {
+  return {
+    id: row.id,
+    orgId: row.orgId,
+    name: row.name,
+    category: row.category,
+    address: row.address,
+  };
+}
+
+export function createPrismaEventRepository(db: EventRowSource): EventRepository {
+  return {
+    async listByOrg(orgId) {
+      const rows = await db.event.findMany({ where: { orgId }, orderBy: order, select });
+      return rows.map(toEvent);
+    },
+    async get(id) {
+      const row = await db.event.findUnique({ where: { id }, select });
+      return row ? toEvent(row) : null;
+    },
+    async create(orgId, input) {
+      return toEvent(await db.event.create({ data: { orgId, ...input }, select }));
+    },
+    async update(id, input) {
+      return toEvent(await db.event.update({ where: { id }, data: input, select }));
+    },
+  };
+}

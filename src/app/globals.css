@@ -24,3 +24,71 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Organizer "ops console" palette (design direction B): dense, dark-first, steel with an alarm red. */
+:root {
+  --ops-bg: #eef1f4;
+  --ops-card: #ffffff;
+  --ops-field: #ffffff;
+  --ops-ink: #0e1116;
+  --ops-muted: #5d6670;
+  --ops-line: #d8dde3;
+  --ops-err: #d4211a;
+  --ops-err-soft: #fde3e1;
+  --ops-blue: #1d4ed8;
+  --ops-grn: #dcf3e5;
+  --ops-grn-ink: #0f7a3e;
+  --ops-amb: #fff0cf;
+  --ops-amb-ink: #8f5a00;
+  --ops-gry: #e5e8ec;
+  --ops-gry-ink: #59626c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ops-bg: #0f1215;
+    --ops-card: #171b20;
+    --ops-field: #0f1215;
+    --ops-ink: #e6e9ec;
+    --ops-muted: #8b95a0;
+    --ops-line: #262c33;
+    --ops-err: #ff6b63;
+    --ops-err-soft: #3a1210;
+    --ops-blue: #5b8cff;
+    --ops-grn: #0d2a1b;
+    --ops-grn-ink: #6fdc9c;
+    --ops-amb: #33270a;
+    --ops-amb-ink: #ffcd5c;
+    --ops-gry: #232930;
+    --ops-gry-ink: #98a2ad;
+  }
+}
+
+@theme inline {
+  --color-ops-bg: var(--ops-bg);
+  --color-ops-card: var(--ops-card);
+  --color-ops-field: var(--ops-field);
+  --color-ops-ink: var(--ops-ink);
+  --color-ops-muted: var(--ops-muted);
+  --color-ops-line: var(--ops-line);
+  --color-ops-err: var(--ops-err);
+  --color-ops-err-soft: var(--ops-err-soft);
+  --color-ops-blue: var(--ops-blue);
+  --color-ops-grn: var(--ops-grn);
+  --color-ops-grn-ink: var(--ops-grn-ink);
+  --color-ops-amb: var(--ops-amb);
+  --color-ops-amb-ink: var(--ops-amb-ink);
+  --color-ops-gry: var(--ops-gry);
+  --color-ops-gry-ink: var(--ops-gry-ink);
+}
+
+/* The sidebar and header stay dark in both themes. */
+@theme {
+  --color-side: #14181c;
+  --color-side-hover: #1c2127;
+  --color-side-active: #232930;
+  --color-side-line: #262c33;
+  --color-side-text: #c5ccd3;
+  --color-side-muted: #6b7580;
+  --color-alarm: #e8251a;
+}

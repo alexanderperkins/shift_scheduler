@@ -10,8 +10,8 @@ Guidance for Claude Code when working in this repository.
 Event Shift Scheduler: organizers create shifts with staffing limits, assign volunteers, and see coverage status and double-booking warnings. Volunteers see their own shifts. The PRD above is the source of truth for behavior. If a request conflicts with it, ask before going ahead.
 
 Status: HW4 and HW5 done; P3 in progress. Done: staffing status (`src/lib/domain/staffing-status.ts`), conflict detection (domain: `src/lib/domain/conflicts.ts`), service hours calculation (domain: `src/lib/domain/service-hours.ts`, with the `AttendanceRecord` type in `attendance.ts`),
-the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), an in-memory shift repository with seed data (`src/lib/repositories/`), and the `/shifts` list page with double-booking warning badges. Not started: an
-attendance repository and the hours UI, the signup repository method, Server Action, and UI, shift creation, the volunteer view, and org admin.
+the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), shift and event repositories (in-memory with seed data, and Prisma) in `src/lib/repositories/`, the `/shifts` list page with double-booking warning badges, and the organizer editor at `/organizer` (issue #9): event and shift create/edit, cancel/restore, input validation in `src/lib/domain/shift-input.ts` and `event-input.ts`, and the role check in `src/lib/organizer/organizer-service.ts`. Not started: an
+attendance repository and the hours UI, the signup repository method, Server Action, and UI, the volunteer view, and org admin.
 
 ## Context management
 
@@ -60,6 +60,8 @@ npm run db:studio                 # browse the database
 - **Server-first.** Use Server Components by default. Add `"use client"` only for interactivity. Use Server Actions or route handlers for mutations.
 - **Time model.** Store timestamps as ISO 8601 UTC. Shifts are half-open intervals `[start, end)`, so back-to-back shifts don't overlap. Convert to local time only for display.
 - **Imports** use the `@/*` alias (maps to `./src/*`).
+- **Auth stub.** `getCurrentUser()` in `src/lib/auth/current-user.ts` returns a demo user until auth and `requireRole` land. `DEMO_USER_ROLE` (`ORGANIZER` default, `ORG_ADMIN`, `VOLUNTEER`, `SIGNED_OUT`) switches the role for manual testing. Mutations go through `src/lib/organizer/organizer-service.ts`, which checks the role against the org stored on the event before validating, so Server Actions stay thin wrappers.
+- **Organizer UI** (`src/app/organizer/`) follows the "ops console" design: dark sidebar, forms beside a dense shift table, stats on top. Its colors are `ops-*`, `side-*` and `alarm` tokens in `globals.css`. Shift times are entered and shown in the browser's time zone (`src/lib/format/datetime-local.ts`, `LocalTime`) and stored as UTC.
 
 ## Coding conventions
 
