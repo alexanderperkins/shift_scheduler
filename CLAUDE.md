@@ -116,7 +116,7 @@ Each script exports its logic and keeps only a thin stdin/stdout entry point. Te
 
 ## Pull request reviews
 
-Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptance criteria, the code, the tests, and the Project 3 requirements. Write `@claude review` in a PR comment to have the Claude Code GitHub Action (`.github/workflows/claude.yml`) post that review. The action only runs on PRs, only when someone writes `@claude`, and only reviews: it checks the code and the P3 requirements, can't edit files or push, and doesn't replace the partner's review. When you write a PR, link the issue with `Closes #<n>` and include the AI disclosure, because the review checks for both.
+Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptance criteria, the code, the tests, and the Project 3 requirements. Write `@claude review` in a PR comment to have the Claude Code GitHub Action (`.github/workflows/claude.yml`) post that review. The action only runs on PRs, only when someone writes `@claude`, and only reviews: it checks the code and the P3 requirements, can't edit files or push, and doesn't replace the partner's review. When you write a PR, fill in `.github/pull_request_template.md`: link the issue with `Closes #<n>`, list the "P3 requirements covered", and include the AI disclosure, because the review checks for all three.
 
 ## Security notes (OWASP awareness)
 
