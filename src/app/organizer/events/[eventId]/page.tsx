@@ -31,7 +31,10 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
   const latestEnd = shifts
     .filter((s) => !s.cancelled)
-    .reduce<string | undefined>((max, s) => (!max || Date.parse(s.end) > Date.parse(max) ? s.end : max), undefined);
+    .reduce<string | undefined>(
+      (max, s) => (!max || Date.parse(s.end) > Date.parse(max) ? s.end : max),
+      undefined,
+    );
   const activeCount = shifts.filter((s) => !s.cancelled).length;
 
   return (

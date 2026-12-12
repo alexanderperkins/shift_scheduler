@@ -39,11 +39,21 @@ export function ShiftTable({ shifts, conflicts = [], formatOptions }: ShiftTable
     <table className="w-full border-collapse text-left text-sm">
       <thead>
         <tr className="border-b border-zinc-300 dark:border-zinc-700">
-          <th scope="col" className="py-2 pr-4 font-semibold">Time</th>
-          <th scope="col" className="py-2 pr-4 font-semibold">Event</th>
-          <th scope="col" className="py-2 pr-4 font-semibold">Assigned</th>
-          <th scope="col" className="py-2 pr-4 font-semibold">Needed (min–max)</th>
-          <th scope="col" className="py-2 font-semibold">Status</th>
+          <th scope="col" className="py-2 pr-4 font-semibold">
+            Time
+          </th>
+          <th scope="col" className="py-2 pr-4 font-semibold">
+            Event
+          </th>
+          <th scope="col" className="py-2 pr-4 font-semibold">
+            Assigned
+          </th>
+          <th scope="col" className="py-2 pr-4 font-semibold">
+            Needed (min–max)
+          </th>
+          <th scope="col" className="py-2 font-semibold">
+            Status
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -60,7 +70,9 @@ export function ShiftTable({ shifts, conflicts = [], formatOptions }: ShiftTable
                 status === "cancelled" ? "text-zinc-400 line-through dark:text-zinc-600" : ""
               }`}
             >
-              <td className="py-2 pr-4">{formatShiftRange(shift.start, shift.end, formatOptions)}</td>
+              <td className="py-2 pr-4">
+                {formatShiftRange(shift.start, shift.end, formatOptions)}
+              </td>
               <td className="py-2 pr-4">{shift.eventId}</td>
               <td className="py-2 pr-4">{shift.assignedVolunteerIds.length}</td>
               <td className="py-2 pr-4">{`${shift.minStaff}–${shift.maxStaff}`}</td>

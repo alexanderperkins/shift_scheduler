@@ -19,7 +19,12 @@ const org = { id: "org-demo", name: "Northeastern Volunteer Club", slug: "nu-vol
 
 const users: { id: string; name: string; email: string; role: Role }[] = [
   { id: "user-admin", name: "Avery Admin", email: "admin@example.com", role: "ORG_ADMIN" },
-  { id: "user-organizer", name: "Olivia Organizer", email: "organizer@example.com", role: "ORGANIZER" },
+  {
+    id: "user-organizer",
+    name: "Olivia Organizer",
+    email: "organizer@example.com",
+    role: "ORGANIZER",
+  },
   // Volunteer ids match `assignedVolunteerIds` in src/lib/repositories/seed-shifts.ts.
   { id: "vol-ana", name: "Ana", email: "ana@example.com", role: "VOLUNTEER" },
   { id: "vol-ben", name: "Ben", email: "ben@example.com", role: "VOLUNTEER" },
@@ -83,7 +88,11 @@ async function main(): Promise<void> {
       maxStaff: shift.maxStaff,
       cancelled: shift.cancelled,
     };
-    await prisma.shift.upsert({ where: { id: shift.id }, update: data, create: { id: shift.id, ...data } });
+    await prisma.shift.upsert({
+      where: { id: shift.id },
+      update: data,
+      create: { id: shift.id, ...data },
+    });
     await prisma.shiftAssignment.createMany({
       data: shift.assignedVolunteerIds.map((userId) => ({ shiftId: shift.id, userId })),
       skipDuplicates: true,

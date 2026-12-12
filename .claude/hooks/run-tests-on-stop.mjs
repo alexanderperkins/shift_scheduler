@@ -56,7 +56,10 @@ async function main() {
   let data = "";
   for await (const chunk of process.stdin) data += chunk;
   const payload = JSON.parse(data || "{}");
-  const { exitCode, message } = handle(payload, process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd());
+  const { exitCode, message } = handle(
+    payload,
+    process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd(),
+  );
   if (message) process.stderr.write(message);
   process.exit(exitCode);
 }

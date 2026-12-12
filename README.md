@@ -1,3 +1,9 @@
+[![CI](https://github.com/alexanderperkins/shift_scheduler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexanderperkins/shift_scheduler/actions/workflows/ci.yml)
+
+# Event Shift Scheduler
+
+**Production:** _added after the first Vercel production deploy_
+
 ## HW5: Custom Skill + MCP Integration
 
 All HW5 deliverables (the `/review` skill v1 and v2, GitHub MCP setup and demo, screenshots and retrospective) are indexed in [`docs/hw5/README.md`](docs/hw5/README.md).

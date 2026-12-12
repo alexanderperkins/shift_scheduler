@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+build
+coverage
+src/generated
+package-lock.json
+prisma/migrations
+next-env.d.ts
+*.md
+.claude/settings.local.json

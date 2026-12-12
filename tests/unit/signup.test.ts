@@ -36,10 +36,7 @@ describe("checkSignup: allowed", () => {
     ["starts when theirs ends", "15:00", "17:00"],
     ["ends when theirs starts", "11:00", "13:00"],
   ])("allows signup for a back-to-back shift that %s", (_label, start, end) => {
-    const shifts = [
-      makeShift("mine", "13:00", "15:00", [VOL]),
-      makeShift("new", start, end, []),
-    ];
+    const shifts = [makeShift("mine", "13:00", "15:00", [VOL]), makeShift("new", start, end, [])];
     expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
   });
 

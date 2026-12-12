@@ -1,7 +1,15 @@
 import type { OrgEvent } from "@/lib/domain/event";
-import { validateEventInput, type EventInputErrors, type EventInputRaw } from "@/lib/domain/event-input";
+import {
+  validateEventInput,
+  type EventInputErrors,
+  type EventInputRaw,
+} from "@/lib/domain/event-input";
 import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
-import { validateShiftInput, type ShiftInputErrors, type ShiftInputRaw } from "@/lib/domain/shift-input";
+import {
+  validateShiftInput,
+  type ShiftInputErrors,
+  type ShiftInputRaw,
+} from "@/lib/domain/shift-input";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
@@ -79,7 +87,10 @@ export async function createShift(
 }
 
 /** Loads a shift and checks, through its event's org, that the user may manage it. */
-async function authorizeShift(deps: OrganizerDeps, shiftId: unknown): Promise<{ id: string } | Denied> {
+async function authorizeShift(
+  deps: OrganizerDeps,
+  shiftId: unknown,
+): Promise<{ id: string } | Denied> {
   if (typeof shiftId !== "string") return NOT_FOUND;
   const shift = await deps.shifts.get(shiftId);
   if (!shift) return NOT_FOUND;

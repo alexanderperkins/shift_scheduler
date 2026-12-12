@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath }));
 
-const { saveEventAction, saveShiftAction, setShiftCancelledAction } = await import(
-  "@/app/organizer/actions"
-);
+const { saveEventAction, saveShiftAction, setShiftCancelledAction } =
+  await import("@/app/organizer/actions");
 const { getEventRepository, getShiftRepository } = await import("@/lib/repositories");
 
 const validShift = {
@@ -50,7 +49,10 @@ describe("organizer Server Actions", () => {
     expect(created.status).toBe("saved");
     if (created.status !== "saved") return;
 
-    const edited = await saveShiftAction("food-drive", created.id, { ...validShift, maxStaff: "5" });
+    const edited = await saveShiftAction("food-drive", created.id, {
+      ...validShift,
+      maxStaff: "5",
+    });
 
     expect(edited).toEqual({ status: "saved", id: created.id });
     expect(await getShiftRepository().get(created.id)).toMatchObject({ maxStaff: 5 });

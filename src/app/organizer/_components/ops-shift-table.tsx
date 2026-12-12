@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { LocalTime } from "@/app/organizer/_components/local-time";
 import { setShiftCancelledAction } from "@/app/organizer/actions";
-import { STATUS_PILL, pill, smallButton, smallDangerButton } from "@/app/organizer/_components/styles";
+import {
+  STATUS_PILL,
+  pill,
+  smallButton,
+  smallDangerButton,
+} from "@/app/organizer/_components/styles";
 import type { Shift } from "@/lib/domain/shift";
 import { shiftDisplayStatus } from "@/lib/domain/staffing-status";
 import type { FormatOptions } from "@/lib/format/shift-time";
@@ -27,7 +32,10 @@ function StaffingMeter({ shift, alarm }: { shift: Shift; alarm: boolean }) {
         className={`absolute inset-y-0 left-0 rounded-full ${alarm ? "bg-alarm" : "bg-ops-blue"}`}
         style={{ width: pct(assigned) }}
       />
-      <b className="absolute -inset-y-1 w-0.5 rounded bg-ops-ink" style={{ left: pct(shift.minStaff) }} />
+      <b
+        className="absolute -inset-y-1 w-0.5 rounded bg-ops-ink"
+        style={{ left: pct(shift.minStaff) }}
+      />
       <b
         className="absolute -inset-y-1 w-0.5 rounded bg-ops-ink opacity-35"
         style={{ left: pct(shift.maxStaff) }}
@@ -50,7 +58,12 @@ function CancelToggle({ shift }: { shift: Shift }) {
 }
 
 /** The organizer's dense shift table: staffing meter, status, and Edit / Cancel / Restore per row. */
-export function OpsShiftTable({ eventId, shifts, editingShiftId, formatOptions }: OpsShiftTableProps) {
+export function OpsShiftTable({
+  eventId,
+  shifts,
+  editingShiftId,
+  formatOptions,
+}: OpsShiftTableProps) {
   if (shifts.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-ops-line p-6 text-center text-ops-muted">
@@ -64,10 +77,18 @@ export function OpsShiftTable({ eventId, shifts, editingShiftId, formatOptions }
       <table className="w-full border-collapse text-left text-[13px]">
         <thead>
           <tr className="border-b border-ops-line text-[11px] text-ops-muted">
-            <th scope="col" className="py-1.5 pr-2.5 pl-2.5 font-semibold">Date</th>
-            <th scope="col" className="py-1.5 pr-2.5 font-semibold">Time</th>
-            <th scope="col" className="py-1.5 pr-2.5 font-semibold">Staffing</th>
-            <th scope="col" className="py-1.5 pr-2.5 font-semibold">Status</th>
+            <th scope="col" className="py-1.5 pr-2.5 pl-2.5 font-semibold">
+              Date
+            </th>
+            <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+              Time
+            </th>
+            <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+              Staffing
+            </th>
+            <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+              Status
+            </th>
             <th scope="col" className="py-1.5 font-semibold">
               <span className="sr-only">Actions</span>
             </th>
@@ -89,10 +110,20 @@ export function OpsShiftTable({ eventId, shifts, editingShiftId, formatOptions }
                 className={`border-b border-ops-line ${understaffed ? "shadow-[inset_3px_0_0_var(--color-alarm)]" : ""} ${editing ? "bg-ops-gry" : ""}`}
               >
                 <td className={`py-2 pr-2.5 pl-2.5 whitespace-nowrap ${struck}`}>
-                  <LocalTime start={shift.start} end={shift.end} show="day" formatOptions={formatOptions} />
+                  <LocalTime
+                    start={shift.start}
+                    end={shift.end}
+                    show="day"
+                    formatOptions={formatOptions}
+                  />
                 </td>
                 <td className={`py-2 pr-2.5 font-mono text-xs whitespace-nowrap ${struck}`}>
-                  <LocalTime start={shift.start} end={shift.end} show="time" formatOptions={formatOptions} />
+                  <LocalTime
+                    start={shift.start}
+                    end={shift.end}
+                    show="time"
+                    formatOptions={formatOptions}
+                  />
                 </td>
                 <td className={`py-2 pr-2.5 whitespace-nowrap ${struck}`}>
                   <StaffingMeter shift={shift} alarm={understaffed} />

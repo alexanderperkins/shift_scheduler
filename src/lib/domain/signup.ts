@@ -2,11 +2,7 @@ import { byStartThenId, shiftsOverlap } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 
 export type SignupBlockReason =
-  | "unknown-shift"
-  | "shift-cancelled"
-  | "already-assigned"
-  | "shift-full"
-  | "overlap";
+  "unknown-shift" | "shift-cancelled" | "already-assigned" | "shift-full" | "overlap";
 
 export type SignupCheck =
   | { readonly allowed: true }
