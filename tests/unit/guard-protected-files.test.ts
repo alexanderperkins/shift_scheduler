@@ -44,7 +44,9 @@ describe("findBlockReason", () => {
   });
 
   it("allows a new migration that is not on main yet", () => {
-    expect(findBlockReason("prisma/migrations/20261212000000_add_hours/migration.sql", merged)).toBeNull();
+    expect(
+      findBlockReason("prisma/migrations/20261212000000_add_hours/migration.sql", merged),
+    ).toBeNull();
   });
 
   it("allows ordinary source files and the schema", () => {
@@ -126,7 +128,9 @@ describe("evaluate", () => {
 
   it("blocks with the hook's name and the reason", () => {
     const result = evaluate({ tool_input: { file_path: ".env" } }, "/repo", onMain);
-    expect(result.block).toMatch(/^Blocked by \.claude\/hooks\/guard-protected-files\.mjs: .*environment file/);
+    expect(result.block).toMatch(
+      /^Blocked by \.claude\/hooks\/guard-protected-files\.mjs: .*environment file/,
+    );
   });
 
   it("allows an ordinary file without a warning", () => {
@@ -146,7 +150,10 @@ describe("evaluate", () => {
   });
 
   it("does nothing for tools without a file path", () => {
-    expect(evaluate({ tool_input: { command: "ls" } }, "/repo", onMain)).toEqual({ block: null, warning: null });
+    expect(evaluate({ tool_input: { command: "ls" } }, "/repo", onMain)).toEqual({
+      block: null,
+      warning: null,
+    });
   });
 });
 

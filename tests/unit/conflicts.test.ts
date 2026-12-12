@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Conflict, conflictsByShift, findConflicts, shiftsOverlap } from "@/lib/domain/conflicts";
+import {
+  type Conflict,
+  conflictsByShift,
+  findConflicts,
+  shiftsOverlap,
+} from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
 
 const DAY = "2026-12-05";

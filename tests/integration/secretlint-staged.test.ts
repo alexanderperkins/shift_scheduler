@@ -77,6 +77,8 @@ describe("scanStaged", () => {
   it("blocks the commit when secretlint is missing", () => {
     writeFileSync(path.join(repo, "clean.ts"), "export const answer = 42;\n");
     git("add", "clean.ts");
-    expect(scanStaged({ repoDir: repo, cliPath: path.join(repo, "missing.js"), log: () => {} })).toBe(1);
+    expect(
+      scanStaged({ repoDir: repo, cliPath: path.join(repo, "missing.js"), log: () => {} }),
+    ).toBe(1);
   });
 });

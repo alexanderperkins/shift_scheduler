@@ -25,8 +25,14 @@ export function isLintable(filePath) {
  */
 export function lintFile(filePath, projectDir) {
   const eslint = path.join(projectDir, "node_modules", "eslint", "bin", "eslint.js");
-  const result = spawnSync(process.execPath, [eslint, "--fix", filePath], { cwd: projectDir, encoding: "utf8" });
-  return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ?? ""}` };
+  const result = spawnSync(process.execPath, [eslint, "--fix", filePath], {
+    cwd: projectDir,
+    encoding: "utf8",
+  });
+  return {
+    ok: result.status === 0,
+    output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ?? ""}`,
+  };
 }
 
 /**
@@ -40,7 +46,10 @@ export function handle(payload, projectDir) {
   if (!isLintable(filePath)) return { exitCode: 0, message: null };
   const { ok, output } = lintFile(filePath, projectDir);
   if (ok) return { exitCode: 0, message: null };
-  return { exitCode: 2, message: `ESLint found problems it could not fix in ${filePath}:\n${output}` };
+  return {
+    exitCode: 2,
+    message: `ESLint found problems it could not fix in ${filePath}:\n${output}`,
+  };
 }
 
 /* v8 ignore start -- stdin/stdout entry point, run as a process by the hook tests and by hand */
@@ -48,7 +57,10 @@ async function main() {
   let data = "";
   for await (const chunk of process.stdin) data += chunk;
   const payload = JSON.parse(data || "{}");
-  const { exitCode, message } = handle(payload, process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd());
+  const { exitCode, message } = handle(
+    payload,
+    process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd(),
+  );
   if (message) process.stderr.write(message);
   process.exit(exitCode);
 }

@@ -31,7 +31,10 @@ export interface EventRowSource {
       select: typeof select;
     }): Promise<EventRow[]>;
     findUnique(args: { where: { id: string }; select: typeof select }): Promise<EventRow | null>;
-    create(args: { data: EventInput & { orgId: string }; select: typeof select }): Promise<EventRow>;
+    create(args: {
+      data: EventInput & { orgId: string };
+      select: typeof select;
+    }): Promise<EventRow>;
     update(args: {
       where: { id: string };
       data: EventInput;

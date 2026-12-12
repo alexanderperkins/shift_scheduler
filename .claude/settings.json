@@ -9,11 +9,7 @@
       "Bash(git diff:*)",
       "Bash(git log:*)"
     ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Bash(git push --force:*)"
-    ]
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Bash(git push --force:*)"]
   },
   "hooks": {
     "PreToolUse": [

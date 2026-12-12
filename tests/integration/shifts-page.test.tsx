@@ -159,7 +159,9 @@ describe("/shifts page", () => {
     const html = renderToStaticMarkup(await ShiftsPage());
 
     expect(conflicts.length).toBeGreaterThan(0);
-    for (const { shiftIds: [first, second] } of conflicts) {
+    for (const {
+      shiftIds: [first, second],
+    } of conflicts) {
       expect(conflictTargets(html, first)).toContain(second);
       expect(conflictTargets(html, second)).toContain(first);
     }
