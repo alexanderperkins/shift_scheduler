@@ -1,6 +1,7 @@
+import { byStartThenId, conflictsByShift, findConflicts } from "@/lib/domain/conflicts";
 import type { OrgEvent } from "@/lib/domain/event";
 import type { Shift } from "@/lib/domain/shift";
-import type { StaffingStatus } from "@/lib/domain/staffing-status";
+import { staffingStatus, type StaffingStatus } from "@/lib/domain/staffing-status";
 
 /** A double-booking on a dashboard row. The other shift's details are null when it belongs to another org. */
 export type DashboardConflict = {
@@ -36,6 +37,48 @@ export type DashboardInput = {
 };
 
 /** Builds the organizer dashboard: upcoming non-cancelled shifts with staffing status and double-bookings. */
-export function buildDashboard(_input: DashboardInput): Dashboard {
-  throw new Error("not implemented");
+export function buildDashboard({ events, shifts, now, includePast = false }: DashboardInput): Dashboard {
+  const eventNames = new Map(events.map((event) => [event.id, event.name]));
+  const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
+  const nowMs = Date.parse(now);
+
+  const listed = shifts
+    .filter(
+      (shift) =>
+        eventNames.has(shift.eventId) &&
+        !shift.cancelled &&
+        (includePast || Date.parse(shift.end) > nowMs),
+    )
+    .sort(byStartThenId);
+
+  const conflicts = findConflicts(shifts);
+  const byShift = conflictsByShift(conflicts);
+
+  /** Our own shifts are shown in full; another org's shift is only flagged, never described. */
+  function describe(volunteerId: string, otherShiftId: string): DashboardConflict {
+    const other = shiftsById.get(otherShiftId);
+    const eventName = other && eventNames.get(other.eventId);
+    return other && eventName !== undefined
+      ? { volunteerId, otherShiftId, otherShift: { eventName, start: other.start, end: other.end } }
+      : { volunteerId, otherShiftId: null, otherShift: null };
+  }
+
+  const rows = listed.map((shift) => ({
+    shift,
+    eventName: eventNames.get(shift.eventId) ?? "",
+    status: staffingStatus(shift),
+    conflicts: (byShift.get(shift.id) ?? []).map((c) => describe(c.volunteerId, c.otherShiftId)),
+  }));
+
+  const counts: Record<StaffingStatus, number> = { understaffed: 0, covered: 0, overstaffed: 0 };
+  let openSpots = 0;
+  for (const row of rows) {
+    counts[row.status] += 1;
+    openSpots += Math.max(0, row.shift.minStaff - row.shift.assignedVolunteerIds.length);
+  }
+
+  const listedIds = new Set(listed.map((shift) => shift.id));
+  const conflictCount = conflicts.filter(({ shiftIds: [a, b] }) => listedIds.has(a) || listedIds.has(b)).length;
+
+  return { rows, counts, openSpots, conflictCount };
 }
