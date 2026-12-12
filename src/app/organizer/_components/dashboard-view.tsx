@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LocalTime } from "@/app/organizer/_components/local-time";
+import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
 import { STATUS_PILL, card, cardTitle, pill, smallButton } from "@/app/organizer/_components/styles";
 import type { Dashboard, DashboardConflict, DashboardRow } from "@/lib/domain/dashboard";
 import type { FormatOptions } from "@/lib/format/shift-time";
@@ -9,28 +10,6 @@ type DashboardViewProps = {
   includePast?: boolean;
   formatOptions?: FormatOptions;
 };
-
-function Stats({ dashboard }: { dashboard: Dashboard }) {
-  const stats = [
-    { key: "understaffed", label: "Understaffed", value: dashboard.counts.understaffed, alarm: true },
-    { key: "openSpots", label: "Open spots", value: dashboard.openSpots, alarm: true },
-    { key: "conflicts", label: "Double-bookings", value: dashboard.conflictCount, alarm: true },
-    { key: "covered", label: "Covered", value: dashboard.counts.covered, alarm: false },
-    { key: "overstaffed", label: "Overstaffed", value: dashboard.counts.overstaffed, alarm: false },
-  ];
-  return (
-    <dl className="mb-3.5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-ops-line bg-ops-line sm:grid-cols-5">
-      {stats.map(({ key, label, value, alarm }) => (
-        <div key={key} data-stat={key} className="flex flex-col-reverse bg-ops-card px-3 py-2.5">
-          <dt className="text-xs text-ops-muted">{label}</dt>
-          <dd className={`m-0 text-2xl leading-tight font-semibold ${alarm && value > 0 ? "text-alarm" : ""}`}>
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function ConflictNote({
   shiftId,
@@ -117,7 +96,10 @@ export function DashboardView({ dashboard, includePast = false, formatOptions }:
           {includePast ? "Upcoming only" : "Include past shifts"}
         </Link>
       </div>
-      <Stats dashboard={dashboard} />
+      <StaffingStats
+        summary={{ ...dashboard.counts, openSpots: dashboard.openSpots }}
+        conflictCount={dashboard.conflictCount}
+      />
       {dashboard.rows.length === 0 ? (
         <p className="rounded-md border border-dashed border-ops-line p-6 text-center text-ops-muted">
           {includePast ? "No shifts yet." : "No upcoming shifts."}

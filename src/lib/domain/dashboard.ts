@@ -2,6 +2,7 @@ import { byStartThenId, conflictsByShift, findConflicts } from "@/lib/domain/con
 import type { OrgEvent } from "@/lib/domain/event";
 import type { Shift } from "@/lib/domain/shift";
 import { staffingStatus, type StaffingStatus } from "@/lib/domain/staffing-status";
+import { summarizeStaffing } from "@/lib/domain/staffing-summary";
 
 /** A double-booking on a dashboard row. The other shift's details are null when it belongs to another org. */
 export type DashboardConflict = {
@@ -70,15 +71,11 @@ export function buildDashboard({ events, shifts, now, includePast = false }: Das
     conflicts: (byShift.get(shift.id) ?? []).map((c) => describe(c.volunteerId, c.otherShiftId)),
   }));
 
-  const counts: Record<StaffingStatus, number> = { understaffed: 0, covered: 0, overstaffed: 0 };
-  let openSpots = 0;
-  for (const row of rows) {
-    counts[row.status] += 1;
-    openSpots += Math.max(0, row.shift.minStaff - row.shift.assignedVolunteerIds.length);
-  }
+  // Cancelled shifts are never listed, so the summary's cancelled count is always 0 and is dropped.
+  const { understaffed, covered, overstaffed, openSpots } = summarizeStaffing(listed);
 
   const listedIds = new Set(listed.map((shift) => shift.id));
   const conflictCount = conflicts.filter(({ shiftIds: [a, b] }) => listedIds.has(a) || listedIds.has(b)).length;
 
-  return { rows, counts, openSpots, conflictCount };
+  return { rows, counts: { understaffed, covered, overstaffed }, openSpots, conflictCount };
 }
