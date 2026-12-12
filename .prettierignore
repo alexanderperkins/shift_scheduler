@@ -8,3 +8,4 @@ package-lock.json
 prisma/migrations
 next-env.d.ts
 *.md
+.claude/settings.local.json
