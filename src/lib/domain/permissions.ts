@@ -17,3 +17,8 @@ export function canManageEvents(user: CurrentUser | null, orgId: string): boolea
   const membership = user?.memberships.find((m) => m.orgId === orgId);
   return membership !== undefined && EVENT_MANAGER_ROLES.includes(membership.role);
 }
+
+/** The first org the user organizes or administers, or null when there is none. */
+export function managedOrgId(user: CurrentUser | null): string | null {
+  return user?.memberships.find((m) => EVENT_MANAGER_ROLES.includes(m.role))?.orgId ?? null;
+}
