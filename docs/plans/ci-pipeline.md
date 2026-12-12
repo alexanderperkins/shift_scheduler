@@ -30,7 +30,7 @@ Out of scope: Playwright and E2E jobs (a later PR), a `next build` job (Vercel b
 
 | File | Change |
 |---|---|
-| `package.json` | Add devDependency `prettier` (exact `3.x` pin). Add scripts `"typecheck": "tsc --noEmit"`, `"format": "prettier --write ."`, `"format:check": "prettier --check ."`, and `"build:vercel"` (see §3). Add `"engines": { "node": ">=24" }`. |
+| `package.json` | Add devDependency `prettier` (exact `3.x` pin). Add scripts `"typecheck": "next typegen && tsc --noEmit"` (a fresh checkout has no `.next/` route types such as `LayoutProps`, so tsc alone fails in CI), `"format": "prettier --write ."`, `"format:check": "prettier --check ."`, and `"build:vercel"` (see §3). Add `"engines": { "node": ">=24" }`. |
 | `.prettierrc.json` | Match the current code style so the first format pass changes little: `{ "printWidth": 100, "semi": true, "singleQuote": false, "trailingComma": "all" }`. |
 | `.prettierignore` | `node_modules`, `.next`, `out`, `build`, `coverage`, `src/generated`, `package-lock.json`, `prisma/migrations`, `next-env.d.ts`, `*.md` (see open question 1). |
 | `.nvmrc` | `24`. The workflow reads it through `node-version-file`, so CI and local use the same major version. |

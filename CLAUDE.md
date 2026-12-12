@@ -24,6 +24,8 @@ Follow the strategy in `docs/hw4/context-management.md` (imported above): one ta
 - **Tailwind CSS 4**, configured in CSS (`src/app/globals.css`) through the `@tailwindcss/turbopack` loader in `next.config.ts`. There is no `tailwind.config.js` or PostCSS config.
 - **Vitest 5** for unit and integration tests
 - **ESLint 9** flat config (`eslint.config.mjs`). The `lint` script runs `eslint` directly, not `next lint`.
+- **Prettier 3** (`.prettierrc.json`: width 100, double quotes, trailing commas, `endOfLine: auto` for Windows checkouts). `.prettierignore` skips `*.md`, migrations and generated code.
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) and Vercel deploys. See "CI and deploys" below.
 - **PostgreSQL** on Neon, through **Prisma 7** (`prisma-client` generator + `@prisma/adapter-pg`). Schema in `prisma/schema.prisma`, config in `prisma.config.ts`, generated client in `src/generated/prisma` (gitignored, rebuilt by `postinstall`). The app uses `DATABASE_URL` (pooled); the Prisma CLI uses `DIRECT_URL`. See `.env.example`.
 - **E2E runner**: not installed yet. Playwright is the intended choice. Ask before adding it.
 
@@ -33,11 +35,14 @@ Follow the strategy in `docs/hw4/context-management.md` (imported above): one ta
 npm run dev                       # dev server at http://localhost:3000
 npm run build                     # production build
 npm run lint                      # ESLint
+npm run format                    # Prettier: rewrite files
+npm run format:check              # Prettier: check only (what CI runs)
+npm run typecheck                 # next typegen && tsc --noEmit (what CI runs)
 npm test                          # vitest run (single pass)
-npm run test:coverage             # tests + coverage report (text + coverage/index.html)
+npm run test:coverage             # tests + coverage report; fails under 70% on any metric
 npx vitest run tests/unit/x.test.ts   # one file
 npx vitest run -t "name"          # tests matching a name
-npx tsc --noEmit                  # type-check
+npx tsc --noEmit                  # type-check (needs the .next/ route types; npm run typecheck makes them)
 npm run db:migrate -- --name x    # change schema.prisma, then create + apply a migration
 npm run db:seed                   # upsert demo data (prisma/seed.ts)
 npm run db:studio                 # browse the database
@@ -71,7 +76,7 @@ npm run db:studio                 # browse the database
 - Field names follow the PRD exactly: `id`, `eventId`, `start`, `end`, `minStaff`, `maxStaff`, `cancelled`, `assignedVolunteerIds`.
 - Files are kebab-case (`staffing-status.ts`), components are PascalCase, and functions and variables are camelCase.
 - Validate input at boundaries (forms, actions, route handlers). Domain functions may assume valid input.
-- Keep `lint` and `tsc --noEmit` clean before every commit. Use Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
+- Keep `lint`, `format:check` and `typecheck` clean before every commit. Use Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 
 ## Testing strategy: strict test-first TDD
 
@@ -111,10 +116,23 @@ npm run db:studio                 # browse the database
 | Event | Script | What it does |
 |---|---|---|
 | `PreToolUse` (Edit, MultiEdit, Write, NotebookEdit) | `guard-protected-files.mjs` | Blocks edits to `.env` and `.env.*` (except `.env.example`) and to any file in a migration folder that is already on `main` (`origin/main`, then local `main`; if neither exists it protects the migrations on `HEAD` and warns). Paths are compared case-insensitively. Exit code 2 shows Claude the reason. |
-| `PostToolUse` (Edit, MultiEdit, Write) | `lint-edited-file.mjs` | Runs `eslint --fix` on the edited JS/TS file. Errors ESLint can't fix go back to Claude to fix. (Prettier is not installed, so there is no format step yet.) |
+| `PostToolUse` (Edit, MultiEdit, Write) | `lint-edited-file.mjs` | Runs `eslint --fix` on the edited JS/TS file. Errors ESLint can't fix go back to Claude to fix. (Prettier is installed, but the hook doesn't format yet: run `npm run format` before committing.) |
 | `Stop` | `run-tests-on-stop.mjs` | Runs `npm test` when Claude finishes. On failure it shows Claude the last 60 lines and keeps it working; if it is already continuing because of this hook (`stop_hook_active`), it lets Claude stop so it can't loop. |
 
 Each script exports its logic and keeps only a thin stdin/stdout entry point. Tests: `tests/unit/guard-protected-files.test.ts`, `tests/integration/claude-hooks.test.ts` (lint and Stop hooks) and `tests/integration/secretlint-staged.test.ts` (pre-commit scan, including the staged-then-edited case). `npm run test:coverage` covers `src/`, `.claude/hooks/` and `scripts/`. The guard only covers Claude's file-edit tools, not shell commands, so the `.env` read denies in `permissions` still matter. To try a hook by hand, pipe a payload into it, for example `echo '{"tool_input":{"file_path":".env"}}' | node .claude/hooks/guard-protected-files.mjs`.
+
+## CI and deploys
+
+- **`.github/workflows/ci.yml`** runs on every pull request and on pushes to `main`. It has four parallel jobs, whose ids are the required check names:
+  - `lint`: ESLint + `format:check`
+  - `typecheck`
+  - `test`: `test:coverage`, with 70% thresholds in `vitest.config.mts`. The coverage report is uploaded as an artifact.
+  - `audit`: `npm audit --audit-level=high`
+
+  It uses no database and no secrets: without `DATABASE_URL` the app runs on the in-memory repositories. Node comes from `.nvmrc` (24).
+- **Branch protection on `main`** requires a reviewed PR and the `lint`, `typecheck`, `test`, `audit` and gitleaks `scan` checks.
+- **Vercel** builds with `npm run build:vercel` (`scripts/vercel-build.mjs`). Production deploys (`main`) run `prisma migrate deploy` against the Neon `production` branch, then `next build`. Preview deploys (one per PR) only build, and run on in-memory data. `DATABASE_URL` and `DIRECT_URL` are set only for Production, and only in Vercel. Never commit them or add them to GitHub secrets.
+- Playwright E2E is not in CI yet. It comes in a later PR.
 
 ## Pull request reviews
 
