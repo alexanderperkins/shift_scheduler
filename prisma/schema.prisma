@@ -1,0 +1,124 @@
+// Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
+// Feature tables (Availability, Signup, CheckIn, DraftRun, Auth.js tables) are added by their own issues.
+// Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ORG_ADMIN
+  ORGANIZER
+  VOLUNTEER
+}
+
+enum EventCategory {
+  COMMUNITY
+  EDUCATION
+  ENVIRONMENT
+  FUNDRAISING
+  HEALTH
+  ARTS_CULTURE
+  SPORTS
+  OTHER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Field names match the Auth.js Prisma adapter so auth can be added later without renaming.
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @db.Timestamptz(3)
+  image         String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  memberships Membership[]
+  assignments ShiftAssignment[]
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  memberships Membership[]
+  events      Event[]
+}
+
+/// A user's role in one org. A user can belong to several orgs with a different role in each.
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  orgId     String
+  role      Role
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([orgId])
+}
+
+model Event {
+  id          String        @id @default(cuid())
+  orgId       String
+  name        String
+  description String?
+  category    EventCategory @default(OTHER)
+  status      EventStatus   @default(DRAFT)
+  address     String?
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  org    Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  shifts Shift[]
+
+  @@index([orgId])
+}
+
+/// Half-open interval [start, end) in UTC. Mirrors the `Shift` domain type in src/lib/domain/shift.ts.
+model Shift {
+  id        String   @id @default(cuid())
+  eventId   String
+  start     DateTime @db.Timestamptz(3)
+  end       DateTime @db.Timestamptz(3)
+  minStaff  Int
+  maxStaff  Int
+  cancelled Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  event       Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignments ShiftAssignment[]
+
+  @@index([eventId, start])
+}
+
+/// Replaces the domain's `assignedVolunteerIds` array: one row per volunteer on a shift.
+model ShiftAssignment {
+  shiftId   String
+  userId    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([shiftId, userId])
+  @@index([userId])
+}

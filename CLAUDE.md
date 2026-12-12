@@ -24,7 +24,7 @@ Follow the strategy in `docs/hw4/context-management.md` (imported above): one ta
 - **Tailwind CSS 4**, configured in CSS (`src/app/globals.css`) through the `@tailwindcss/turbopack` loader in `next.config.ts`. There is no `tailwind.config.js` or PostCSS config.
 - **Vitest 5** for unit and integration tests
 - **ESLint 9** flat config (`eslint.config.mjs`). The `lint` script runs `eslint` directly, not `next lint`.
-- **PostgreSQL** is planned for after HW4. Don't add a DB driver or ORM before then.
+- **PostgreSQL** on Neon, through **Prisma 7** (`prisma-client` generator + `@prisma/adapter-pg`). Schema in `prisma/schema.prisma`, config in `prisma.config.ts`, generated client in `src/generated/prisma` (gitignored, rebuilt by `postinstall`). The app uses `DATABASE_URL` (pooled); the Prisma CLI uses `DIRECT_URL`. See `.env.example`.
 - **E2E runner**: not installed yet. Playwright is the intended choice. Ask before adding it.
 
 ## Commands
@@ -37,14 +37,24 @@ npm test                          # vitest run (single pass)
 npx vitest run tests/unit/x.test.ts   # one file
 npx vitest run -t "name"          # tests matching a name
 npx tsc --noEmit                  # type-check
+npm run db:migrate -- --name x    # change schema.prisma, then create + apply a migration
+npm run db:seed                   # upsert demo data (prisma/seed.ts)
+npm run db:studio                 # browse the database
 ```
+
+### Database workflow
+
+- One shared `schema.prisma`. Only edit the models your issue owns. Core shared models (User, Org, Membership, Event, Shift, ShiftAssignment) change only with both partners agreeing.
+- Every schema change ships with its own migration in the same PR. Never edit a migration that is already on `main`; add a new one.
+- Before merging, pull `main` and run `npm run db:migrate` so your migration sits after your partner's.
+- Each developer uses their own Neon branch (`dev-<name>`). Never commit `.env`.
 
 `vitest.config.mts` resolves the `@/*` alias and runs tests in the Node environment (no jsdom). Test Server Components by rendering them to HTML with `renderToStaticMarkup` from `react-dom/server`; async pages can be awaited first (`renderToStaticMarkup(await Page())`). Anything that imports `next/font` (such as `layout.tsx`) can't be loaded in Vitest.
 
 ## Architecture decisions
 
 - **Pure domain core.** Staffing status, conflict detection, and validation live in `src/lib/domain/` as pure, framework-free functions: no React, no Next, no I/O. This is the most heavily tested layer.
-- **Repository boundary.** Data access goes through interfaces in `src/lib/repositories/`. HW4 uses in-memory implementations. P3 swaps in PostgreSQL without touching domain or UI code.
+- **Repository boundary.** Data access goes through interfaces in `src/lib/repositories/`. Each has an in-memory implementation (unit tests, no-DB runs) and a Prisma one. `src/lib/repositories/index.ts` picks Prisma when `DATABASE_URL` is set, otherwise in-memory. Prisma repositories take only the slice of the client they need, so tests pass a fake.
 - **Thin UI.** `src/app/` routes and components call into domain and repository code. Business rules never live in components.
 - **Server-first.** Use Server Components by default. Add `"use client"` only for interactivity. Use Server Actions or route handlers for mutations.
 - **Time model.** Store timestamps as ISO 8601 UTC. Shifts are half-open intervals `[start, end)`, so back-to-back shifts don't overlap. Convert to local time only for display.
@@ -84,7 +94,6 @@ npx tsc --noEmit                  # type-check
 - Update this file when the architecture changes.
 
 **Don't**
-- Add a database, auth, or deployment config during HW4.
 - Add dependencies without asking.
 - Put business rules in React components or route files.
 - Use `Date` arithmetic in local time for overlap checks.
