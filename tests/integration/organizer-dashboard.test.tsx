@@ -16,6 +16,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { default: DashboardPage } = await import("@/app/organizer/dashboard/page");
+const { default: OrganizerLayout } = await import("@/app/organizer/layout");
+const { default: OrganizerPage } = await import("@/app/organizer/page");
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -139,5 +141,19 @@ describe("dashboard page", () => {
 
     expect(html).toContain("You don&#x27;t have access");
     expect(html).not.toContain("data-shift-id");
+  });
+});
+
+describe("organizer navigation", () => {
+  it("links to the dashboard from the header and marks it as the current section", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/organizer\/dashboard"/);
+    expect(html).not.toMatch(/<a aria-current="page"[^>]*href="\/organizer\/events"/);
+    expect(html).toMatch(/href="\/organizer\/events"/);
+  });
+
+  it("sends /organizer to the dashboard", () => {
+    expect(() => OrganizerPage()).toThrow("NEXT_REDIRECT /organizer/dashboard");
   });
 });
