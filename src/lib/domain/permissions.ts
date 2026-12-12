@@ -1,0 +1,19 @@
+/** A user's role in one org. Mirrors the `Role` enum in prisma/schema.prisma. */
+export type Role = "ORG_ADMIN" | "ORGANIZER" | "VOLUNTEER";
+
+export type Membership = { readonly orgId: string; readonly role: Role };
+
+/** The signed-in user, with their role in each org they belong to. */
+export type CurrentUser = {
+  readonly id: string;
+  readonly name: string;
+  readonly memberships: readonly Membership[];
+};
+
+const EVENT_MANAGER_ROLES: readonly Role[] = ["ORGANIZER", "ORG_ADMIN"];
+
+/** True when `user` is an organizer or org admin of `orgId`. Signed-out visitors (null) never are. */
+export function canManageEvents(user: CurrentUser | null, orgId: string): boolean {
+  const membership = user?.memberships.find((m) => m.orgId === orgId);
+  return membership !== undefined && EVENT_MANAGER_ROLES.includes(membership.role);
+}
