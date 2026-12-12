@@ -1,7 +1,17 @@
 import type { Shift } from "@/lib/domain/shift";
+import type { ShiftInput } from "@/lib/domain/shift-input";
 
-/** Data-access boundary for shifts. HW4 uses an in-memory implementation; P3 swaps in PostgreSQL. */
+/** Data-access boundary for shifts. In-memory for tests and no-DB runs; Prisma when DATABASE_URL is set. */
 export interface ShiftRepository {
   /** All shifts, including cancelled ones, ordered by start time then id. */
   listAll(): Promise<Shift[]>;
+  /** One event's shifts, including cancelled ones, ordered by start time then id. */
+  listByEvent(eventId: string): Promise<Shift[]>;
+  get(id: string): Promise<Shift | null>;
+  /** Adds an uncancelled shift with no volunteers. `input` must already be validated. */
+  create(eventId: string, input: ShiftInput): Promise<Shift>;
+  /** Changes times and staffing only; volunteers and the cancelled flag are kept. */
+  update(id: string, input: ShiftInput): Promise<Shift>;
+  /** Cancels or restores a shift. Shifts are never deleted, so their history stays on record. */
+  setCancelled(id: string, cancelled: boolean): Promise<Shift>;
 }

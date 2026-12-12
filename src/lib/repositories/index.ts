@@ -1,20 +1,37 @@
 import { getPrismaClient } from "@/lib/db/prisma";
+import type { EventRepository } from "@/lib/repositories/event-repository";
+import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
+import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { seedEvents } from "@/lib/repositories/seed-events";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
+export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
-let shiftRepository: ShiftRepository | undefined;
+// Cached on globalThis so in-memory edits survive Next.js dev module reloads within one server process.
+const cache = globalThis as unknown as {
+  shiftRepository?: ShiftRepository;
+  eventRepository?: EventRepository;
+};
 
 /**
  * The app's shift repository: PostgreSQL through Prisma when DATABASE_URL is set,
  * otherwise in-memory demo data (so the app and unit tests run without a database).
  */
 export function getShiftRepository(): ShiftRepository {
-  shiftRepository ??= process.env.DATABASE_URL
+  cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
     : createInMemoryShiftRepository(seedShifts);
-  return shiftRepository;
+  return cache.shiftRepository;
+}
+
+/** The app's event repository, chosen the same way as the shift repository. */
+export function getEventRepository(): EventRepository {
+  cache.eventRepository ??= process.env.DATABASE_URL
+    ? createPrismaEventRepository(getPrismaClient())
+    : createInMemoryEventRepository(seedEvents);
+  return cache.eventRepository;
 }
