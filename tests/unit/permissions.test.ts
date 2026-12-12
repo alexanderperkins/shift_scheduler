@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
+import { canManageEvents, managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
 
 function userWith(memberships: CurrentUser["memberships"]): CurrentUser {
   return { id: "u1", name: "Test User", memberships };
@@ -34,5 +34,22 @@ describe("canManageEvents", () => {
 
     expect(canManageEvents(user, "org-1")).toBe(false);
     expect(canManageEvents(user, "org-2")).toBe(true);
+  });
+});
+
+describe("managedOrgId", () => {
+  it("returns the first org the user organizes or administers", () => {
+    const user = userWith([
+      { orgId: "org-1", role: "VOLUNTEER" },
+      { orgId: "org-2", role: "ORG_ADMIN" },
+      { orgId: "org-3", role: "ORGANIZER" },
+    ]);
+
+    expect(managedOrgId(user)).toBe("org-2");
+  });
+
+  it("returns null for a volunteer or a signed-out visitor", () => {
+    expect(managedOrgId(userWith([{ orgId: "org-1", role: "VOLUNTEER" }]))).toBeNull();
+    expect(managedOrgId(null)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShiftRange } from "@/lib/format/shift-time";
+import { formatShiftDay, formatShiftRange, formatTimeRange } from "@/lib/format/shift-time";
 
 // ICU may emit narrow/thin no-break spaces (e.g. before AM/PM); compare on plain spaces.
 const normalize = (s: string) => s.replace(/\s/g, " ");
@@ -36,5 +36,19 @@ describe("formatShiftRange", () => {
       locale: "en-US",
     });
     expect(normalize(text)).toBe("Dec 1, 2026, 10:00 PM – Dec 2, 2026, 12:00 AM");
+  });
+});
+
+describe("formatShiftDay and formatTimeRange", () => {
+  const utc = { timeZone: "UTC", locale: "en-US" };
+
+  it("formats the shift's day as weekday, month and day", () => {
+    expect(formatShiftDay("2026-12-19T14:00:00.000Z", utc)).toBe("Sat, Dec 19");
+  });
+
+  it("formats start and end clock times", () => {
+    expect(
+      normalize(formatTimeRange("2026-12-19T14:00:00.000Z", "2026-12-19T17:30:00.000Z", utc)),
+    ).toBe("2:00 PM – 5:30 PM");
   });
 });
