@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit when secretlint finds a secret in the staged files.
+# Enabled by `npm install` (the "prepare" script sets core.hooksPath to .githooks).
+exec node scripts/secretlint-staged.mjs
