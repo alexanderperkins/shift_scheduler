@@ -4,6 +4,7 @@
 // stop_hook_active is true when Claude is already continuing because of this hook; then we
 // let Claude stop, so a test it cannot fix never traps it in a loop.
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -13,11 +14,14 @@ import { pathToFileURL } from "node:url";
  * @returns {{ passed: boolean, output: string }}
  */
 export function runTests(projectDir, [cmd, args] = ["npm", ["test", "--silent"]]) {
-  const result = spawnSync(cmd, args, {
-    cwd: projectDir,
-    encoding: "utf8",
-    shell: process.platform === "win32", // npm is npm.cmd on Windows; the command line is fixed, no user input
-  });
+  // On Windows a bare name like `npm` is npm.cmd, which only runs through a shell. The command line
+  // is fixed (no user input), so it is passed as one string. An absolute path such as
+  // process.execPath ("C:\Program Files\...") runs directly, so spaces in it are not split.
+  const options = { cwd: projectDir, encoding: /** @type {const} */ ("utf8") };
+  const result =
+    process.platform === "win32" && !path.isAbsolute(cmd)
+      ? spawnSync([cmd, ...args].join(" "), { ...options, shell: true })
+      : spawnSync(cmd, args, options);
   return { passed: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
