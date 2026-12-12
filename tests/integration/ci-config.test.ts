@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import vitestConfig from "../../vitest.config.mts";
+import vitestConfig from "../../vitest.config.mjs";
 
 const root = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -23,8 +23,10 @@ function jobBlock(workflow: string, id: string): string {
 }
 
 describe("package scripts used by CI", () => {
-  it("has a typecheck script that runs tsc without emitting", () => {
-    expect(packageJson.scripts.typecheck).toBe("tsc --noEmit");
+  it("has a typecheck script that generates Next route types, then runs tsc without emitting", () => {
+    // `next typegen` writes the global route types (LayoutProps, PageProps) into .next/,
+    // which a fresh CI checkout doesn't have.
+    expect(packageJson.scripts.typecheck).toBe("next typegen && tsc --noEmit");
   });
 
   it("has format and format:check scripts backed by Prettier", () => {
