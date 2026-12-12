@@ -99,6 +99,20 @@ npm run db:studio                 # browse the database
 - Use `Date` arithmetic in local time for overlap checks.
 - Commit `.env*` files or secrets.
 
+## Hooks and guardrails
+
+**Git pre-commit (Gitleaks).** `npm install` runs the `prepare` script, which points `core.hooksPath` at `.githooks/`. `.githooks/pre-commit` runs `gitleaks git --pre-commit --staged` and blocks the commit if a secret is staged. Install the Gitleaks binary first (`winget install Gitleaks.Gitleaks`, `brew install gitleaks`, or a release from GitHub); without it the hook blocks every commit and says how to install it. CI runs the same scan over the full history in `.github/workflows/gitleaks.yml`. Never bypass it with `--no-verify`; if it flags a false positive, add a `gitleaks:allow` comment on that line and explain why in the PR.
+
+**Claude Code hooks** live in `.claude/settings.json` and call Node scripts in `.claude/hooks/`:
+
+| Event | Script | What it does |
+|---|---|---|
+| `PreToolUse` (Edit, MultiEdit, Write, NotebookEdit) | `guard-protected-files.mjs` | Blocks edits to `.env` and `.env.*` (except `.env.example`) and to any file in a migration folder that is already on `main` (`origin/main`, falling back to local `main`). Exit code 2 shows Claude the reason. |
+| `PostToolUse` (Edit, MultiEdit, Write) | `lint-edited-file.mjs` | Runs `eslint --fix` on the edited JS/TS file. Errors ESLint can't fix go back to Claude to fix. (Prettier is not installed, so there is no format step yet.) |
+| `Stop` | `run-tests-on-stop.mjs` | Runs `npm test` when Claude finishes. On failure it shows Claude the last 60 lines and keeps it working; if it is already continuing because of this hook (`stop_hook_active`), it lets Claude stop so it can't loop. |
+
+The guard's rules are unit-tested in `tests/unit/guard-protected-files.test.ts`. The guard only covers Claude's file-edit tools, not shell commands, so the `.env` read denies in `permissions` still matter. To try a hook by hand, pipe a payload into it, for example `echo '{"tool_input":{"file_path":".env"}}' | node .claude/hooks/guard-protected-files.mjs`.
+
 ## Security notes (OWASP awareness)
 
 - **Broken access control (A01):** Enforce roles on the server for every mutation. Organizers manage their own org's events, volunteers see only their own shifts, and org admins manage organizers. Hiding buttons in the UI is not access control.
