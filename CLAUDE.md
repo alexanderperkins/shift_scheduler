@@ -114,6 +114,10 @@ npm run db:studio                 # browse the database
 
 Each script exports its logic and keeps only a thin stdin/stdout entry point. Tests: `tests/unit/guard-protected-files.test.ts`, `tests/integration/claude-hooks.test.ts` (lint and Stop hooks) and `tests/integration/secretlint-staged.test.ts` (pre-commit scan, including the staged-then-edited case). `npm run test:coverage` covers `src/`, `.claude/hooks/` and `scripts/`. The guard only covers Claude's file-edit tools, not shell commands, so the `.env` read denies in `permissions` still matter. To try a hook by hand, pipe a payload into it, for example `echo '{"tool_input":{"file_path":".env"}}' | node .claude/hooks/guard-protected-files.mjs`.
 
+## Pull request reviews
+
+Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptance criteria, the code, the tests, and the Project 3 requirements. Write `@claude review` in a PR comment to have the Claude Code GitHub Action (`.github/workflows/claude.yml`) post that review. The action only runs on PRs, only when someone writes `@claude`, and only reviews: it checks the code and the P3 requirements, can't edit files or push, and doesn't replace the partner's review. When you write a PR, fill in `.github/pull_request_template.md`: link the issue with `Closes #<n>`, list the "P3 requirements covered", and include the AI disclosure, because the review checks for all three.
+
 ## Security notes (OWASP awareness)
 
 - **Broken access control (A01):** Enforce roles on the server for every mutation. Organizers manage their own org's events, volunteers see only their own shifts, and org admins manage organizers. Hiding buttons in the UI is not access control.
