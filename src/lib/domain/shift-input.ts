@@ -1,3 +1,5 @@
+import { isBlank, parseWholeNumber, type FieldErrors, type Parsed } from "@/lib/domain/field-parsing";
+
 export type ShiftInputField = "start" | "end" | "minStaff" | "maxStaff";
 
 /** Untrusted shift fields from a form or action. Every field may be missing or of any type. */
@@ -11,71 +13,76 @@ export type ShiftInput = {
   readonly maxStaff: number;
 };
 
-export type ShiftInputErrors = Partial<Record<ShiftInputField, string>>;
+export type ShiftInputErrors = FieldErrors<ShiftInputField>;
 
 export type ShiftInputResult =
   | { readonly ok: true; readonly value: ShiftInput }
   | { readonly ok: false; readonly errors: ShiftInputErrors };
 
+/** Upper bound on staff counts: keeps values sane and inside the database's Int column. */
+export const STAFF_LIMIT = 1000;
+
+/**
+ * ISO 8601 date-time with an explicit UTC offset. A time without one ("2026-12-19T09:00")
+ * names a different instant in every time zone, so the boundary must add the offset.
+ */
 const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
+/** Parses a required date-time to epoch milliseconds. */
+function parseInstant(value: unknown, label: string): Parsed<number> {
+  if (isBlank(value)) return { error: `${label} is required.` };
+  const text = typeof value === "string" ? value.trim() : "";
+  const ms = ISO_WITH_OFFSET.test(text) ? Date.parse(text) : NaN;
+  if (Number.isNaN(ms)) return { error: `${label} must be a valid date and time.` };
+  return { value: ms };
+}
+
+/** Parses a required staff count: a whole number from 0 to STAFF_LIMIT. */
+function parseStaffCount(value: unknown, label: string): Parsed<number> {
+  const parsed = parseWholeNumber(value, label);
+  if ("error" in parsed) return parsed;
+  if (parsed.value < 0) return { error: `${label} can't be negative.` };
+  if (parsed.value > STAFF_LIMIT) return { error: `${label} can't be more than ${STAFF_LIMIT}.` };
+  return parsed;
+}
+
+/**
+ * Validates untrusted shift input at the boundary (forms, Server Actions).
+ * Rules: all fields required, end > start, and 0 ≤ minStaff ≤ maxStaff. Never mutates `raw`.
+ */
 export function validateShiftInput(raw: ShiftInputRaw): ShiftInputResult {
+  const start = parseInstant(raw.start, "Start time");
+  const end = parseInstant(raw.end, "End time");
+  const minStaff = parseStaffCount(raw.minStaff, "Min staff");
+  const maxStaff = parseStaffCount(raw.maxStaff, "Max staff");
+
   const errors: ShiftInputErrors = {};
+  if ("error" in start) errors.start = start.error;
+  if ("error" in end) errors.end = end.error;
+  if ("error" in minStaff) errors.minStaff = minStaff.error;
+  if ("error" in maxStaff) errors.maxStaff = maxStaff.error;
 
-  let start: number | undefined;
-  if (raw.start === undefined || raw.start === null || (typeof raw.start === "string" && raw.start.trim() === "")) {
-    errors.start = "Start time is required.";
-  } else if (typeof raw.start !== "string" || !ISO_WITH_OFFSET.test(raw.start.trim()) || Number.isNaN(Date.parse(raw.start.trim()))) {
-    errors.start = "Start time must be a valid date and time.";
-  } else {
-    start = Date.parse(raw.start.trim());
+  if ("value" in start && "value" in end) {
+    if (end.value === start.value) errors.end = "End can't equal start.";
+    else if (end.value < start.value) errors.end = "End must be after start.";
+  }
+  if ("value" in minStaff && "value" in maxStaff && minStaff.value > maxStaff.value) {
+    errors.maxStaff = `Max staff must be at least min staff (${minStaff.value}).`;
   }
 
-  let end: number | undefined;
-  if (raw.end === undefined || raw.end === null || (typeof raw.end === "string" && raw.end.trim() === "")) {
-    errors.end = "End time is required.";
-  } else if (typeof raw.end !== "string" || !ISO_WITH_OFFSET.test(raw.end.trim()) || Number.isNaN(Date.parse(raw.end.trim()))) {
-    errors.end = "End time must be a valid date and time.";
-  } else {
-    end = Date.parse(raw.end.trim());
-  }
-
-  if (start !== undefined && end !== undefined) {
-    if (end === start) errors.end = "End can't equal start.";
-    else if (end < start) errors.end = "End must be after start.";
-  }
-
-  let minStaff: number | undefined;
-  if (raw.minStaff === undefined || raw.minStaff === null || (typeof raw.minStaff === "string" && raw.minStaff.trim() === "")) {
-    errors.minStaff = "Min staff is required.";
-  } else {
-    const n = typeof raw.minStaff === "number" ? raw.minStaff : typeof raw.minStaff === "string" ? Number(raw.minStaff.trim()) : NaN;
-    if (!Number.isInteger(n)) errors.minStaff = "Min staff must be a whole number.";
-    else if (n < 0) errors.minStaff = "Min staff can't be negative.";
-    else if (n > 1000) errors.minStaff = "Min staff can't be more than 1000.";
-    else minStaff = n;
-  }
-
-  let maxStaff: number | undefined;
-  if (raw.maxStaff === undefined || raw.maxStaff === null || (typeof raw.maxStaff === "string" && raw.maxStaff.trim() === "")) {
-    errors.maxStaff = "Max staff is required.";
-  } else {
-    const n = typeof raw.maxStaff === "number" ? raw.maxStaff : typeof raw.maxStaff === "string" ? Number(raw.maxStaff.trim()) : NaN;
-    if (!Number.isInteger(n)) errors.maxStaff = "Max staff must be a whole number.";
-    else if (n < 0) errors.maxStaff = "Max staff can't be negative.";
-    else if (n > 1000) errors.maxStaff = "Max staff can't be more than 1000.";
-    else maxStaff = n;
-  }
-
-  if (minStaff !== undefined && maxStaff !== undefined && minStaff > maxStaff) {
-    errors.maxStaff = `Max staff must be at least min staff (${minStaff}).`;
-  }
-
-  if (start === undefined || end === undefined || minStaff === undefined || maxStaff === undefined || Object.keys(errors).length > 0) {
+  if (
+    Object.keys(errors).length > 0 ||
+    !("value" in start && "value" in end && "value" in minStaff && "value" in maxStaff)
+  ) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    value: { start: new Date(start).toISOString(), end: new Date(end).toISOString(), minStaff, maxStaff },
+    value: {
+      start: new Date(start.value).toISOString(),
+      end: new Date(end.value).toISOString(),
+      minStaff: minStaff.value,
+      maxStaff: maxStaff.value,
+    },
   };
 }
