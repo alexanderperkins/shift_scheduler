@@ -24,6 +24,6 @@ export function managedOrgId(user: CurrentUser | null): string | null {
 }
 
 /** True when `user` is a volunteer in at least one org, so they may manage their own availability. */
-export function canVolunteer(_user: CurrentUser | null): boolean {
-  throw new Error("not implemented");
+export function canVolunteer(user: CurrentUser | null): boolean {
+  return user?.memberships.some((m) => m.role === "VOLUNTEER") ?? false;
 }
