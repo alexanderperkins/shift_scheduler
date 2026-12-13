@@ -26,15 +26,29 @@ const at = (hhmm: string) => `2026-12-20T${hhmm}:00.000Z`;
 const NOW = new Date("2026-12-19T12:00:00.000Z");
 const UTC = { timeZone: "UTC", locale: "en-US" };
 
-const organizer: CurrentUser = { id: "u-org", name: "Olivia", memberships: [{ orgId: ORG, role: "ORGANIZER" }] };
-const volunteer: CurrentUser = { id: "vol-a", name: "Ana", memberships: [{ orgId: ORG, role: "VOLUNTEER" }] };
+const organizer: CurrentUser = {
+  id: "u-org",
+  name: "Olivia",
+  memberships: [{ orgId: ORG, role: "ORGANIZER" }],
+};
+const volunteer: CurrentUser = {
+  id: "vol-a",
+  name: "Ana",
+  memberships: [{ orgId: ORG, role: "VOLUNTEER" }],
+};
 
 const events: OrgEvent[] = [
   { id: "fair", orgId: ORG, name: "Winter Fair", category: "COMMUNITY", address: null },
   { id: "elsewhere", orgId: "org-2", name: "Other Org Gala", category: "OTHER", address: null },
 ];
 
-function shift(id: string, start: string, end: string, volunteerIds: string[], extra: Partial<Shift> = {}): Shift {
+function shift(
+  id: string,
+  start: string,
+  end: string,
+  volunteerIds: string[],
+  extra: Partial<Shift> = {},
+): Shift {
   return {
     id,
     eventId: "fair",
@@ -93,8 +107,12 @@ describe("organizer dashboard (repository fakes)", () => {
   it("flags the double-booked volunteer on both shifts, naming the conflicting shift", async () => {
     const html = await renderDashboard();
 
-    expect(html).toMatch(/data-conflict-shift="tickets"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="booth"/);
-    expect(html).toMatch(/data-conflict-shift="booth"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="tickets"/);
+    expect(html).toMatch(
+      /data-conflict-shift="tickets"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="booth"/,
+    );
+    expect(html).toMatch(
+      /data-conflict-shift="booth"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="tickets"/,
+    );
     expect(html).toContain("12:00 PM – 2:00 PM");
     // vol-ana is also on the cancelled teardown shift, which must not count as a clash.
     expect(html).not.toContain('data-volunteer="vol-ana"');
@@ -115,10 +133,15 @@ describe("organizer dashboard (repository fakes)", () => {
   });
 
   it("says so when there are no upcoming shifts", async () => {
-    const result = await loadDashboard({ ...deps(organizer), now: () => new Date("2027-01-01T00:00:00.000Z") });
+    const result = await loadDashboard({
+      ...deps(organizer),
+      now: () => new Date("2027-01-01T00:00:00.000Z"),
+    });
     if (result.status !== "ok") throw new Error("expected ok");
 
-    const html = renderToStaticMarkup(<DashboardView dashboard={result.dashboard} formatOptions={UTC} />);
+    const html = renderToStaticMarkup(
+      <DashboardView dashboard={result.dashboard} formatOptions={UTC} />,
+    );
 
     expect(html).toContain("No upcoming shifts");
     expect(html).not.toContain("data-shift-id");
@@ -127,7 +150,9 @@ describe("organizer dashboard (repository fakes)", () => {
 
 describe("dashboard page", () => {
   it("shows the demo org's shifts, including past ones with ?show=all", async () => {
-    const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({ show: "all" }) }));
+    const html = renderToStaticMarkup(
+      await DashboardPage({ searchParams: Promise.resolve({ show: "all" }) }),
+    );
 
     expect(html).toContain('data-shift-id="shift-setup"');
     expect(html).toMatch(/data-conflict-shift="shift-tickets"[^>]*data-volunteer="vol-ben"/);

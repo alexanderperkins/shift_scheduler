@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { LocalTime } from "@/app/organizer/_components/local-time";
 import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
-import { STATUS_PILL, card, cardTitle, pill, smallButton } from "@/app/organizer/_components/styles";
+import {
+  STATUS_PILL,
+  card,
+  cardTitle,
+  pill,
+  smallButton,
+} from "@/app/organizer/_components/styles";
 import type { Dashboard, DashboardConflict, DashboardRow } from "@/lib/domain/dashboard";
 import type { FormatOptions } from "@/lib/format/shift-time";
 
@@ -33,9 +39,19 @@ function ConflictNote({
       {otherShift ? (
         <>
           {otherShift.eventName}{" "}
-          <LocalTime start={otherShift.start} end={otherShift.end} show="day" formatOptions={formatOptions} />
+          <LocalTime
+            start={otherShift.start}
+            end={otherShift.end}
+            show="day"
+            formatOptions={formatOptions}
+          />
           {", "}
-          <LocalTime start={otherShift.start} end={otherShift.end} show="time" formatOptions={formatOptions} />
+          <LocalTime
+            start={otherShift.start}
+            end={otherShift.end}
+            show="time"
+            formatOptions={formatOptions}
+          />
         </>
       ) : (
         "a shift in another organization"
@@ -84,7 +100,11 @@ function Row({ row, formatOptions }: { row: DashboardRow; formatOptions?: Format
 }
 
 /** The organizer dashboard: stats, then every listed shift with its status and any double-bookings. */
-export function DashboardView({ dashboard, includePast = false, formatOptions }: DashboardViewProps) {
+export function DashboardView({
+  dashboard,
+  includePast = false,
+  formatOptions,
+}: DashboardViewProps) {
   return (
     <section className={card} aria-labelledby="h-dashboard-shifts">
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
@@ -92,7 +112,10 @@ export function DashboardView({ dashboard, includePast = false, formatOptions }:
           {includePast ? "All shifts" : "Upcoming shifts"}
         </h2>
         <p className="m-0 flex-1 text-xs text-ops-muted">Cancelled shifts are not shown.</p>
-        <Link href={includePast ? "/organizer/dashboard" : "/organizer/dashboard?show=all"} className={smallButton}>
+        <Link
+          href={includePast ? "/organizer/dashboard" : "/organizer/dashboard?show=all"}
+          className={smallButton}
+        >
           {includePast ? "Upcoming only" : "Include past shifts"}
         </Link>
       </div>
@@ -109,11 +132,21 @@ export function DashboardView({ dashboard, includePast = false, formatOptions }:
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-ops-line text-[11px] text-ops-muted">
-                <th scope="col" className="py-1.5 pr-2.5 pl-2.5 font-semibold">Date</th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">Time</th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">Event</th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">Staffing</th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">Status</th>
+                <th scope="col" className="py-1.5 pr-2.5 pl-2.5 font-semibold">
+                  Date
+                </th>
+                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+                  Time
+                </th>
+                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+                  Event
+                </th>
+                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+                  Staffing
+                </th>
+                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
+                  Status
+                </th>
                 <th scope="col" className="py-1.5 font-semibold">
                   <span className="sr-only">Actions</span>
                 </th>

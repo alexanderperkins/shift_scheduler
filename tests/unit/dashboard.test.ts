@@ -150,7 +150,9 @@ describe("buildDashboard: double-bookings", () => {
   it("flags a clash with another org's shift without revealing that shift's details", () => {
     const shifts = [
       makeShift("ours", at(11, "09:00"), at(11, "11:00"), ["vol-a"]),
-      makeShift("theirs", at(11, "10:00"), at(11, "12:00"), ["vol-a"], { eventId: "other-org-event" }),
+      makeShift("theirs", at(11, "10:00"), at(11, "12:00"), ["vol-a"], {
+        eventId: "other-org-event",
+      }),
     ];
 
     expect(run({ shifts }).rows[0].conflicts).toEqual([

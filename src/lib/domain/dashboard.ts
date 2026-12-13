@@ -8,7 +8,11 @@ import { summarizeStaffing } from "@/lib/domain/staffing-summary";
 export type DashboardConflict = {
   readonly volunteerId: string;
   readonly otherShiftId: string | null;
-  readonly otherShift: { readonly eventName: string; readonly start: string; readonly end: string } | null;
+  readonly otherShift: {
+    readonly eventName: string;
+    readonly start: string;
+    readonly end: string;
+  } | null;
 };
 
 export type DashboardRow = {
@@ -38,7 +42,12 @@ export type DashboardInput = {
 };
 
 /** Builds the organizer dashboard: upcoming non-cancelled shifts with staffing status and double-bookings. */
-export function buildDashboard({ events, shifts, now, includePast = false }: DashboardInput): Dashboard {
+export function buildDashboard({
+  events,
+  shifts,
+  now,
+  includePast = false,
+}: DashboardInput): Dashboard {
   const eventNames = new Map(events.map((event) => [event.id, event.name]));
   const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
   const nowMs = Date.parse(now);
@@ -75,7 +84,9 @@ export function buildDashboard({ events, shifts, now, includePast = false }: Das
   const { understaffed, covered, overstaffed, openSpots } = summarizeStaffing(listed);
 
   const listedIds = new Set(listed.map((shift) => shift.id));
-  const conflictCount = conflicts.filter(({ shiftIds: [a, b] }) => listedIds.has(a) || listedIds.has(b)).length;
+  const conflictCount = conflicts.filter(
+    ({ shiftIds: [a, b] }) => listedIds.has(a) || listedIds.has(b),
+  ).length;
 
   return { rows, counts: { understaffed, covered, overstaffed }, openSpots, conflictCount };
 }

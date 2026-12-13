@@ -4,8 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  { href: "/organizer/dashboard", label: "Dashboard", matches: (p: string) => p === "/organizer/dashboard" },
-  { href: "/organizer/events", label: "Events", matches: (p: string) => p.startsWith("/organizer/events") },
+  {
+    href: "/organizer/dashboard",
+    label: "Dashboard",
+    matches: (p: string) => p === "/organizer/dashboard",
+  },
+  {
+    href: "/organizer/events",
+    label: "Events",
+    matches: (p: string) => p.startsWith("/organizer/events"),
+  },
 ] as const;
 
 /** The header's section tabs. The current section gets the alarm underline. */

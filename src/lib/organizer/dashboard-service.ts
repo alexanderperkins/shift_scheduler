@@ -12,8 +12,7 @@ export type DashboardDeps = {
 };
 
 export type DashboardResult =
-  | { readonly status: "ok"; readonly dashboard: Dashboard }
-  | { readonly status: "forbidden" };
+  { readonly status: "ok"; readonly dashboard: Dashboard } | { readonly status: "forbidden" };
 
 /** Loads the dashboard for the org the user organizes. Anyone who organizes no org gets "forbidden". */
 export async function loadDashboard(
