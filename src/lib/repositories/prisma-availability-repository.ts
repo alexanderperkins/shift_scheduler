@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import type { Availability } from "@/lib/domain/availability";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 
 /** The columns this repository reads from the `Availability` table. */
@@ -40,8 +41,48 @@ export interface AvailabilityRowSource extends AvailabilityTable {
   $transaction<T>(fn: (tx: AvailabilityTable) => Promise<T>): Promise<T>;
 }
 
+function toAvailability(row: AvailabilityRow): Availability {
+  return {
+    id: row.id,
+    volunteerId: row.userId,
+    start: row.start.toISOString(),
+    end: row.end.toISOString(),
+  };
+}
+
 export function createPrismaAvailabilityRepository(
-  _db: AvailabilityRowSource,
+  db: AvailabilityRowSource,
 ): AvailabilityRepository {
-  throw new Error("not implemented");
+  return {
+    async listByVolunteer(volunteerId) {
+      const rows = await db.availability.findMany({
+        where: { userId: volunteerId },
+        orderBy: order,
+        select,
+      });
+      return rows.map(toAvailability);
+    },
+    async listAll() {
+      const rows = await db.availability.findMany({ orderBy: order, select });
+      return rows.map(toAvailability);
+    },
+    async add(window, absorbedIds) {
+      const userId = window.volunteerId;
+      const row = await db.$transaction(async (tx) => {
+        if (absorbedIds.length > 0) {
+          // userId in the filter: another volunteer's ids are never deleted, whatever is passed.
+          await tx.availability.deleteMany({ where: { userId, id: { in: [...absorbedIds] } } });
+        }
+        return tx.availability.create({
+          data: { userId, start: new Date(window.start), end: new Date(window.end) },
+          select,
+        });
+      });
+      return toAvailability(row);
+    },
+    async remove(volunteerId, id) {
+      const { count } = await db.availability.deleteMany({ where: { userId: volunteerId, id } });
+      return count > 0;
+    },
+  };
 }
