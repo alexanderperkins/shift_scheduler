@@ -8,6 +8,11 @@ export type AvailabilityWindow = {
 /** A stored availability window, as the repository returns it. */
 export type Availability = AvailabilityWindow & { readonly id: string };
 
+/** Locale-independent string order, so output never depends on the runtime's locale. */
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 type TimeRange = { readonly start: string; readonly end: string };
 
 /** A half-open interval in epoch milliseconds. */
@@ -54,8 +59,40 @@ export type AddWindowPlan = {
  * overlaps or touches it (directly or through another absorbed window) is merged into one.
  */
 export function planAddWindow(
-  _existing: readonly Availability[],
-  _added: AvailabilityWindow,
+  existing: readonly Availability[],
+  added: AvailabilityWindow,
 ): AddWindowPlan {
-  throw new Error("not implemented");
+  const candidates = existing
+    .filter((window) => window.volunteerId === added.volunteerId)
+    .map((window) => ({
+      id: window.id,
+      start: Date.parse(window.start),
+      end: Date.parse(window.end),
+    }))
+    .sort((a, b) => a.start - b.start || compareStrings(a.id, b.id));
+
+  let start = Date.parse(added.start);
+  let end = Date.parse(added.end);
+  const absorbed = new Set<string>();
+  // Repeat until nothing new joins, so a chain of touching windows is followed both ways.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const candidate of candidates) {
+      if (absorbed.has(candidate.id) || candidate.start > end || candidate.end < start) continue;
+      absorbed.add(candidate.id);
+      start = Math.min(start, candidate.start);
+      end = Math.max(end, candidate.end);
+      grew = true;
+    }
+  }
+
+  return {
+    window: {
+      volunteerId: added.volunteerId,
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+    },
+    absorbedIds: candidates.filter((c) => absorbed.has(c.id)).map((c) => c.id),
+  };
 }
