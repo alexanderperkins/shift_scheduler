@@ -8,4 +8,10 @@ describe("home page", () => {
 
     expect(html).toMatch(/<a[^>]*href="\/shifts"[^>]*>View shifts<\/a>/);
   });
+
+  it("links volunteers to their availability", () => {
+    const html = renderToStaticMarkup(<Home />);
+
+    expect(html).toMatch(/<a[^>]*href="\/availability"[^>]*>My availability<\/a>/);
+  });
 });
