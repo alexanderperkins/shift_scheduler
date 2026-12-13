@@ -42,3 +42,20 @@ export function isAvailable(
   const end = Date.parse(range.end);
   return mergedSpans(windows, volunteerId).some((span) => span.start <= start && span.end >= end);
 }
+
+/** What adding a window does: the merged window to save, and the stored windows it replaces. */
+export type AddWindowPlan = {
+  readonly window: AvailabilityWindow;
+  readonly absorbedIds: readonly string[];
+};
+
+/**
+ * Plans adding `added` to the stored windows: every stored window of the same volunteer that
+ * overlaps or touches it (directly or through another absorbed window) is merged into one.
+ */
+export function planAddWindow(
+  _existing: readonly Availability[],
+  _added: AvailabilityWindow,
+): AddWindowPlan {
+  throw new Error("not implemented");
+}

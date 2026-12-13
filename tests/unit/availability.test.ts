@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isAvailable, type AvailabilityWindow } from "@/lib/domain/availability";
+import {
+  isAvailable,
+  planAddWindow,
+  type Availability,
+  type AvailabilityWindow,
+} from "@/lib/domain/availability";
 
 const at = (hhmm: string) => `2026-12-05T${hhmm}:00.000Z`;
 const w = (start: string, end: string, volunteerId = "vol-a"): AvailabilityWindow => ({
@@ -72,5 +77,93 @@ describe("isAvailable", () => {
     const copy = structuredClone(windows);
     isAvailable(windows, "vol-a", shift);
     expect(windows).toEqual(copy);
+  });
+});
+
+describe("planAddWindow", () => {
+  const stored = (id: string, start: string, end: string, volunteerId = "vol-a"): Availability => ({
+    id,
+    ...w(start, end, volunteerId),
+  });
+
+  it("saves the window as is when nothing overlaps or touches it", () => {
+    const existing = [stored("a1", "08:00", "09:00"), stored("a2", "13:00", "14:00")];
+    expect(planAddWindow(existing, w("10:00", "12:00"))).toEqual({
+      window: w("10:00", "12:00"),
+      absorbedIds: [],
+    });
+  });
+
+  it("merges with a window it partly overlaps", () => {
+    expect(planAddWindow([stored("a1", "09:00", "11:00")], w("10:00", "12:00"))).toEqual({
+      window: w("09:00", "12:00"),
+      absorbedIds: ["a1"],
+    });
+  });
+
+  it.each([
+    ["ends when the new one starts", "08:00", "10:00", "08:00", "12:00"],
+    ["starts when the new one ends", "12:00", "14:00", "10:00", "14:00"],
+  ])("merges with a window that %s", (_label, start, end, mergedStart, mergedEnd) => {
+    expect(planAddWindow([stored("a1", start, end)], w("10:00", "12:00"))).toEqual({
+      window: w(mergedStart, mergedEnd),
+      absorbedIds: ["a1"],
+    });
+  });
+
+  it("does not merge across a one-minute gap", () => {
+    expect(
+      planAddWindow([stored("a1", "08:00", "09:59")], w("10:00", "12:00")).absorbedIds,
+    ).toEqual([]);
+  });
+
+  it("swallows every window it bridges, ordered by start", () => {
+    const existing = [
+      stored("late", "11:30", "13:00"),
+      stored("early", "09:00", "10:15"),
+      stored("inside", "10:30", "11:00"),
+      stored("apart", "15:00", "16:00"),
+    ];
+    expect(planAddWindow(existing, w("10:00", "12:00"))).toEqual({
+      window: w("09:00", "13:00"),
+      absorbedIds: ["early", "inside", "late"],
+    });
+  });
+
+  it("keeps the larger window when the new one is inside a stored one", () => {
+    expect(planAddWindow([stored("a1", "09:00", "13:00")], w("10:00", "12:00"))).toEqual({
+      window: w("09:00", "13:00"),
+      absorbedIds: ["a1"],
+    });
+  });
+
+  it("follows a chain of stored windows that only touch each other", () => {
+    const existing = [stored("a1", "12:00", "13:00"), stored("a2", "13:00", "14:00")];
+    expect(planAddWindow(existing, w("10:00", "12:00"))).toEqual({
+      window: w("10:00", "14:00"),
+      absorbedIds: ["a1", "a2"],
+    });
+  });
+
+  it("never merges another volunteer's windows", () => {
+    expect(planAddWindow([stored("b1", "09:00", "11:00", "vol-b")], w("10:00", "12:00"))).toEqual({
+      window: w("10:00", "12:00"),
+      absorbedIds: [],
+    });
+  });
+
+  it("returns UTC times even when the inputs use other offsets", () => {
+    const existing = [
+      { id: "a1", volunteerId: "vol-a", start: "2026-12-05T04:00:00-05:00", end: at("11:00") },
+    ];
+    expect(planAddWindow(existing, w("10:00", "12:00")).window).toEqual(w("09:00", "12:00"));
+  });
+
+  it("does not mutate its inputs", () => {
+    const existing = [stored("a1", "09:00", "11:00")];
+    const added = w("10:00", "12:00");
+    const copies = structuredClone({ existing, added });
+    planAddWindow(existing, added);
+    expect({ existing, added }).toEqual(copies);
   });
 });
