@@ -4,7 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { saveEventAction } from "@/app/organizer/actions";
 import { Field } from "@/app/organizer/_components/field";
-import { banner, button, card, cardTitle, input, primaryButton } from "@/app/organizer/_components/styles";
+import {
+  banner,
+  button,
+  card,
+  cardTitle,
+  input,
+  primaryButton,
+} from "@/app/organizer/_components/styles";
 import { EVENT_CATEGORIES, EVENT_CATEGORY_LABELS, type OrgEvent } from "@/lib/domain/event";
 import { validateEventInput, type EventInputErrors } from "@/lib/domain/event-input";
 

@@ -1,7 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { handle as handleLint, isLintable, lintFile } from "../../.claude/hooks/lint-edited-file.mjs";
+import {
+  handle as handleLint,
+  isLintable,
+  lintFile,
+} from "../../.claude/hooks/lint-edited-file.mjs";
 import { decide, handle as handleStop, runTests } from "../../.claude/hooks/run-tests-on-stop.mjs";
 
 const projectDir = path.resolve(__dirname, "../..");
@@ -47,17 +51,27 @@ describe("lint-edited-file hook", () => {
     const blocked = handleLint({ tool_input: { file_path: bad } }, projectDir);
     expect(blocked.exitCode).toBe(2);
     expect(blocked.message).toMatch(/ESLint found problems it could not fix/);
-    expect(handleLint({ tool_input: { file_path: "README.md" } }, projectDir)).toEqual({ exitCode: 0, message: null });
+    expect(handleLint({ tool_input: { file_path: "README.md" } }, projectDir)).toEqual({
+      exitCode: 0,
+      message: null,
+    });
   }, 30_000);
 });
 
 describe("run-tests-on-stop hook", () => {
   it("lets Claude stop when the tests pass", () => {
-    expect(decide({ stopHookActive: false, passed: true, output: "ok" })).toEqual({ exitCode: 0, message: null });
+    expect(decide({ stopHookActive: false, passed: true, output: "ok" })).toEqual({
+      exitCode: 0,
+      message: null,
+    });
   });
 
   it("keeps Claude working and shows the failures when tests fail", () => {
-    const result = decide({ stopHookActive: false, passed: false, output: "FAIL tests/unit/x.test.ts" });
+    const result = decide({
+      stopHookActive: false,
+      passed: false,
+      output: "FAIL tests/unit/x.test.ts",
+    });
     expect(result.exitCode).toBe(2);
     expect(result.message).toMatch(/npm test failed[\s\S]*FAIL tests\/unit\/x\.test\.ts/);
   });
@@ -68,7 +82,10 @@ describe("run-tests-on-stop hook", () => {
 
   it("runs the test command and reports whether it passed", () => {
     expect(runTests(projectDir, [process.execPath, ["-e", "process.exit(0)"]]).passed).toBe(true);
-    const failed = runTests(projectDir, [process.execPath, ["-e", "console.log('1 failed'); process.exit(1)"]]);
+    const failed = runTests(projectDir, [
+      process.execPath,
+      ["-e", "console.log('1 failed'); process.exit(1)"],
+    ]);
     expect(failed).toEqual({ passed: false, output: "1 failed\n" });
   });
 

@@ -23,4 +23,5 @@ export const STATUS_PILL: Record<ShiftDisplayStatus, { label: string; className:
   cancelled: { label: "Cancelled", className: "bg-ops-gry text-ops-gry-ink" },
 };
 
-export const pill = "inline-block whitespace-nowrap rounded px-[7px] py-0.5 text-[11px] font-semibold";
+export const pill =
+  "inline-block whitespace-nowrap rounded px-[7px] py-0.5 text-[11px] font-semibold";
