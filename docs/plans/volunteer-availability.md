@@ -27,7 +27,7 @@ src/app/availability/            page.tsx (Server Component), actions.ts (thin S
 src/lib/volunteer/
   availability-service.ts        role check + validation + merge, deps injected (user, repository)
 src/lib/domain/
-  availability.ts                pure: AvailabilityWindow, isAvailable, mergeWindows, planAddWindow
+  availability.ts                pure: AvailabilityWindow, isAvailable, planAddWindow
   availability-input.ts          pure: validateAvailabilityInput (boundary validation)
   permissions.ts                 + canVolunteer(user)
   field-parsing.ts               + parseInstant (moved from shift-input.ts, refactor)
@@ -59,9 +59,6 @@ export function isAvailable(
   range: { readonly start: string; readonly end: string },
 ): boolean;
 
-/** One volunteer's windows joined where they overlap or touch, ordered by start. */
-export function mergeWindows(windows: readonly AvailabilityWindow[]): AvailabilityWindow[];
-
 /** What adding `added` to a volunteer's stored windows does: the stored windows it absorbs, and the merged window to save. */
 export function planAddWindow(
   existing: readonly Availability[],
@@ -72,7 +69,7 @@ export function planAddWindow(
 Rules:
 1. **Coverage is exact:** a shift `[s, e)` is available only if, after merging, one window has `start <= s` and `end >= e`. A window that only partly overlaps does not count. A back-to-back window (ends when the shift starts) does not count.
 2. **Touching windows merge** (`09:00-11:00` + `11:00-13:00` = `09:00-13:00`), because together they cover every minute in between. A gap of even one minute does not merge.
-3. **Overlapping windows are merged, not rejected.** Adding a window that overlaps or touches stored windows replaces them with one window spanning all of them. Rejecting would force the volunteer to delete and re-add, and merging never loses time. The page tells the volunteer when a merge happened.
+3. **Overlapping windows are merged, not rejected.** Adding a window that overlaps or touches stored windows replaces them with one window spanning all of them. Rejecting would force the volunteer to delete and re-add, and merging never loses time. The page tells the volunteer when a merge happened. (Merging is done by a private helper inside `isAvailable` and by `planAddWindow`; no separate `mergeWindows` export was needed.)
 4. **Only the given volunteer's windows** are used; other volunteers' windows are ignored, so #16 can pass everyone's windows at once.
 5. Times compare as epoch ms (`Date.parse`), never local-time arithmetic. Merged windows are returned as `toISOString()` UTC.
 6. Never mutates inputs.
@@ -144,7 +141,7 @@ model Availability {
 ## TDD steps (each red and green committed separately)
 
 1. `isAvailable`: fully inside, exact match, partial overlap (both sides), back-to-back before and after, touching windows joined in any order, overlapping windows joined, one-minute gap, other volunteer's windows ignored, no windows. (Brings over the parked #16 availability tests.)
-2. `mergeWindows` and `planAddWindow`: no overlap, overlap, touching, swallowing several, a window fully inside an existing one, other volunteers untouched, inputs not mutated.
+2. `planAddWindow`: no overlap, overlap, touching, swallowing several, a window fully inside an existing one, other volunteers untouched, inputs not mutated.
 3. Refactor: move `parseInstant` to `field-parsing.ts` (shift-input tests stay green).
 4. `validateAvailabilityInput`: missing, malformed, no offset, end = start, end < start, over 14 days, converts offsets to UTC.
 5. `canVolunteer`.
