@@ -1,13 +1,18 @@
 import { getPrismaClient } from "@/lib/db/prisma";
+import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
+import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { seedAvailability } from "@/lib/repositories/seed-availability";
 import { seedEvents } from "@/lib/repositories/seed-events";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
+export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
@@ -15,6 +20,7 @@ export type { ShiftRepository } from "@/lib/repositories/shift-repository";
 const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
+  availabilityRepository?: AvailabilityRepository;
 };
 
 /**
@@ -34,4 +40,12 @@ export function getEventRepository(): EventRepository {
     ? createPrismaEventRepository(getPrismaClient())
     : createInMemoryEventRepository(seedEvents);
   return cache.eventRepository;
+}
+
+/** The app's availability repository, chosen the same way as the shift repository. */
+export function getAvailabilityRepository(): AvailabilityRepository {
+  cache.availabilityRepository ??= process.env.DATABASE_URL
+    ? createPrismaAvailabilityRepository(getPrismaClient())
+    : createInMemoryAvailabilityRepository(seedAvailability);
+  return cache.availabilityRepository;
 }
