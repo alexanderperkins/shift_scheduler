@@ -1,5 +1,5 @@
 // Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
-// Feature tables (Availability, Signup, CheckIn, DraftRun, Auth.js tables) are added by their own issues.
+// Feature tables (Availability: #13; Signup, CheckIn, DraftRun, Auth.js tables) are added by their own issues.
 // Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
 
 generator client {
@@ -43,8 +43,9 @@ model User {
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
 
-  memberships Membership[]
-  assignments ShiftAssignment[]
+  memberships  Membership[]
+  assignments  ShiftAssignment[]
+  availability Availability[]
 }
 
 model Org {
@@ -121,4 +122,18 @@ model ShiftAssignment {
 
   @@id([shiftId, userId])
   @@index([userId])
+}
+
+/// A time a volunteer can work (issue #13). Half-open interval [start, end) in UTC.
+/// Mirrors `Availability` in src/lib/domain/availability.ts; `userId` is the domain's `volunteerId`.
+model Availability {
+  id        String   @id @default(cuid())
+  userId    String
+  start     DateTime @db.Timestamptz(3)
+  end       DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, start])
 }
