@@ -1,4 +1,4 @@
-import type { FieldErrors } from "@/lib/domain/field-parsing";
+import { parseInstant, type FieldErrors } from "@/lib/domain/field-parsing";
 
 export type AvailabilityInputField = "start" | "end";
 
@@ -17,7 +17,27 @@ export type AvailabilityInputResult =
 /** The longest window a volunteer can enter in one go. */
 export const MAX_WINDOW_DAYS = 14;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Validates untrusted availability input at the boundary (forms, Server Actions). Never mutates `raw`. */
-export function validateAvailabilityInput(_raw: AvailabilityInputRaw): AvailabilityInputResult {
-  throw new Error("not implemented");
+export function validateAvailabilityInput(raw: AvailabilityInputRaw): AvailabilityInputResult {
+  const start = parseInstant(raw.start, "Start time");
+  const end = parseInstant(raw.end, "End time");
+
+  const errors: AvailabilityInputErrors = {};
+  if ("error" in start) errors.start = start.error;
+  if ("error" in end) errors.end = end.error;
+  if (!("value" in start && "value" in end)) return { ok: false, errors };
+
+  if (end.value === start.value) errors.end = "End can't equal start.";
+  else if (end.value < start.value) errors.end = "End must be after start.";
+  else if (end.value - start.value > MAX_WINDOW_DAYS * DAY_MS) {
+    errors.end = `A window can be at most ${MAX_WINDOW_DAYS} days long.`;
+  }
+  if (errors.end) return { ok: false, errors };
+
+  return {
+    ok: true,
+    value: { start: new Date(start.value).toISOString(), end: new Date(end.value).toISOString() },
+  };
 }
