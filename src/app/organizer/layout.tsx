@@ -60,7 +60,9 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
         <h2 className="mx-2 mb-2 hidden text-xs font-semibold text-side-muted md:block">Events</h2>
         {orgId && <EventNav events={events} />}
       </aside>
-      <main className="px-4 pt-5 pb-12 md:px-[max(16px,2.4vw)]">{orgId ? children : <NoAccess />}</main>
+      <main className="px-4 pt-5 pb-12 md:px-[max(16px,2.4vw)]">
+        {orgId ? children : <NoAccess />}
+      </main>
     </div>
   );
 }

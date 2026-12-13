@@ -57,7 +57,10 @@ export function scanStaged({
     const ignore = path.join(repoDir, ".secretlintignore");
     if (existsSync(ignore)) args.push("--secretlintignore", ignore);
 
-    const result = spawnSync(process.execPath, [...args, ...staged], { cwd: snapshot, stdio: "inherit" });
+    const result = spawnSync(process.execPath, [...args, ...staged], {
+      cwd: snapshot,
+      stdio: "inherit",
+    });
     if (result.status !== 0) {
       log(
         "\npre-commit: secretlint found a possible secret in the staged changes (or could not run), " +

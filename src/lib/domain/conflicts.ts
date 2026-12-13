@@ -18,7 +18,10 @@ function compareStrings(a: string, b: string): number {
 }
 
 /** Orders shifts by start instant (epoch ms), then by id to break ties deterministically. */
-export function byStartThenId(a: Pick<Shift, "id" | "start">, b: Pick<Shift, "id" | "start">): number {
+export function byStartThenId(
+  a: Pick<Shift, "id" | "start">,
+  b: Pick<Shift, "id" | "start">,
+): number {
   return Date.parse(a.start) - Date.parse(b.start) || compareStrings(a.id, b.id);
 }
 
@@ -69,7 +72,10 @@ export function conflictsByShift(conflicts: readonly Conflict[]): Map<string, Sh
   const add = (shiftId: string, entry: ShiftConflict) => {
     byShift.set(shiftId, [...(byShift.get(shiftId) ?? []), entry]);
   };
-  for (const { volunteerId, shiftIds: [first, second] } of conflicts) {
+  for (const {
+    volunteerId,
+    shiftIds: [first, second],
+  } of conflicts) {
     add(first, { volunteerId, otherShiftId: second });
     add(second, { volunteerId, otherShiftId: first });
   }

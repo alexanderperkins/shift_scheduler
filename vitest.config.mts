@@ -14,7 +14,9 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.{ts,tsx}", ".claude/hooks/**/*.mjs", "scripts/**/*.mjs"],
       exclude: ["src/generated/**"],
-      reporter: ["text", "html"],
+      reporter: ["text", "html", "json-summary"],
+      // Issue #15: the coverage run (and so CI) fails below 70% on any metric.
+      thresholds: { statements: 70, branches: 70, functions: 70, lines: 70 },
     },
   },
 });
