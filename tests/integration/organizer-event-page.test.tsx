@@ -27,10 +27,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function renderEventPage(eventId: string, shift?: string) {
+function renderEventPage(eventId: string, shift?: string, add?: string) {
   return EventPage({
     params: Promise.resolve({ eventId }),
-    searchParams: Promise.resolve(shift ? { shift } : {}),
+    searchParams: Promise.resolve({ ...(shift ? { shift } : {}), ...(add ? { add } : {}) }),
   });
 }
 
@@ -46,10 +46,28 @@ describe("organizer event page", () => {
     expect(html).not.toContain('data-shift-id="shift-sorting"');
   });
 
-  it("shows the add shift form by default and the edit form for ?shift=<id>", async () => {
-    expect(renderToStaticMarkup(await renderEventPage("spring-fair"))).toContain(">Add shift<");
+  it("hides the shift form by default and offers an Add shift link instead", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
+
+    expect(html).not.toContain('aria-labelledby="h-shift"');
+    expect(html).toMatch(
+      /<a[^>]*href="\/organizer\/events\/spring-fair\?add=1"[^>]*>\+ Add shift<\/a>/,
+    );
+  });
+
+  it("opens the add shift form for ?add=1 and drops the Add shift link", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair", undefined, "1"));
+
+    // The form's fields render in the browser only; the server renders its card and title.
+    expect(html).toContain('aria-labelledby="h-shift"');
+    expect(html).toContain(">Add shift<");
+    expect(html).not.toMatch(/href="[^"]*\?add=1"/);
+  });
+
+  it("opens the edit form for ?shift=<id> and marks that row", async () => {
     const editing = renderToStaticMarkup(await renderEventPage("spring-fair", "shift-tickets"));
 
+    expect(editing).toContain('aria-labelledby="h-shift"');
     expect(editing).toContain(">Edit shift<");
     expect(editing).toMatch(/data-shift-id="shift-tickets"[^>]*aria-current="true"/);
   });
