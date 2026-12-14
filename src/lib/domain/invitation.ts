@@ -6,6 +6,7 @@ import {
 } from "@/lib/domain/draft";
 import type { Shift } from "@/lib/domain/shift";
 import { checkSignup, type SignupCheck } from "@/lib/domain/signup";
+import { staffingStatus, type StaffingStatus } from "@/lib/domain/staffing-status";
 
 export type InvitationStatus = "pending" | "accepted" | "declined";
 
@@ -153,5 +154,43 @@ export function replaceProposal(
 ): ProposedAssignment[] {
   return accepted.map((p) =>
     matches(p, key) ? { shiftId: p.shiftId, volunteerId, reason: "Chosen by the organizer" } : p,
+  );
+}
+
+export type DraftStaffing = {
+  readonly count: number;
+  readonly minStaff: number;
+  readonly maxStaff: number;
+  readonly status: StaffingStatus;
+};
+
+/**
+ * Each shift's staffing if every pending invitation and every proposal of the draft were
+ * accepted: what the review shows next to each proposal.
+ */
+export function staffingAfterDraft(
+  shifts: readonly Shift[],
+  invitations: readonly ShiftInvitation[],
+  accepted: readonly ProposedAssignment[],
+): Map<string, DraftStaffing> {
+  const withInvites = withPendingInvitations(shifts, invitations);
+  return new Map(
+    withInvites.map((shift) => {
+      const proposed = accepted
+        .filter(
+          (p) => p.shiftId === shift.id && !shift.assignedVolunteerIds.includes(p.volunteerId),
+        )
+        .map((p) => p.volunteerId);
+      const assignedVolunteerIds = [...shift.assignedVolunteerIds, ...proposed];
+      return [
+        shift.id,
+        {
+          count: assignedVolunteerIds.length,
+          minStaff: shift.minStaff,
+          maxStaff: shift.maxStaff,
+          status: staffingStatus({ ...shift, assignedVolunteerIds }),
+        },
+      ];
+    }),
   );
 }
