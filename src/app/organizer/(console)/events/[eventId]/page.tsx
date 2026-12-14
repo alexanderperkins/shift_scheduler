@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConsoleFrame, loadConsoleEvents } from "@/app/organizer/_components/console-frame";
 import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
@@ -28,7 +29,10 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const shifts = await getShiftRepository().listByEvent(event.id);
+  const [shifts, navEvents] = await Promise.all([
+    getShiftRepository().listByEvent(event.id),
+    loadConsoleEvents(event.orgId),
+  ]);
   const editingId = typeof query.shift === "string" ? query.shift : undefined;
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
   const latestEnd = shifts
@@ -42,40 +46,42 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   const formOpen = Boolean(editing) || query.add === "1";
 
   return (
-    <div className="grid content-start gap-4">
-      <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
-      <EventHeader event={event} />
-      <section className={card} aria-labelledby="h-shifts">
-        <div className="mb-3 flex flex-wrap items-center gap-2.5">
-          <h2 id="h-shifts" className={cardTitle}>
-            Shifts
-          </h2>
-          <p className="m-0 flex-1 text-xs text-ops-muted">
-            {`${activeCount} active · ${shifts.length - activeCount} cancelled`}
-          </p>
-          {!formOpen && (
-            <Link
-              href={`${organizerEventPath(event.id)}?add=1`}
-              scroll={false}
-              className={primaryButton}
-            >
-              + Add shift
-            </Link>
-          )}
-        </div>
-        <StaffingStats summary={summarizeStaffing(shifts)} />
-        <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
-      </section>
-      {formOpen && (
-        <div className="max-w-xl">
-          <ShiftForm
-            key={editing?.id ?? "new"}
-            eventId={event.id}
-            shift={editing}
-            suggestedStart={latestEnd}
-          />
-        </div>
-      )}
-    </div>
+    <ConsoleFrame orgId={event.orgId} events={navEvents}>
+      <div className="grid content-start gap-4">
+        <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
+        <EventHeader event={event} />
+        <section className={card} aria-labelledby="h-shifts">
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+            <h2 id="h-shifts" className={cardTitle}>
+              Shifts
+            </h2>
+            <p className="m-0 flex-1 text-xs text-ops-muted">
+              {`${activeCount} active · ${shifts.length - activeCount} cancelled`}
+            </p>
+            {!formOpen && (
+              <Link
+                href={`${organizerEventPath(event.id)}?add=1`}
+                scroll={false}
+                className={primaryButton}
+              >
+                + Add shift
+              </Link>
+            )}
+          </div>
+          <StaffingStats summary={summarizeStaffing(shifts)} />
+          <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
+        </section>
+        {formOpen && (
+          <div className="max-w-xl">
+            <ShiftForm
+              key={editing?.id ?? "new"}
+              eventId={event.id}
+              shift={editing}
+              suggestedStart={latestEnd}
+            />
+          </div>
+        )}
+      </div>
+    </ConsoleFrame>
   );
 }

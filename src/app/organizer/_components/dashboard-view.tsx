@@ -3,7 +3,7 @@ import { LocalTime } from "@/app/organizer/_components/local-time";
 import type { Dashboard, DashboardConflict, DashboardRow } from "@/lib/domain/dashboard";
 import type { ShiftDisplayStatus } from "@/lib/domain/staffing-status";
 import type { FormatOptions } from "@/lib/format/shift-time";
-import { ORGANIZER_DASHBOARD_PATH, organizerEventPath } from "@/lib/routes";
+import { ORGANIZER_DASHBOARD_PATH, organizerDashboardPath, organizerEventPath } from "@/lib/routes";
 
 // The home page's light theme (see src/app/_components/home-view.tsx).
 const card = "rounded-[14px] border border-[#e5e5e0] bg-white";
@@ -50,6 +50,8 @@ function Stats({ dashboard }: { dashboard: Dashboard }) {
 type DashboardViewProps = {
   dashboard: Dashboard;
   includePast?: boolean;
+  /** The org shown, so the "past shifts" toggle stays on it. */
+  orgId?: string;
   formatOptions?: FormatOptions;
 };
 
@@ -142,8 +144,14 @@ function Row({ row, formatOptions }: { row: DashboardRow; formatOptions?: Format
 export function DashboardView({
   dashboard,
   includePast = false,
+  orgId,
   formatOptions,
 }: DashboardViewProps) {
+  const toggleHref = orgId
+    ? organizerDashboardPath(orgId, { showAll: !includePast })
+    : includePast
+      ? ORGANIZER_DASHBOARD_PATH
+      : `${ORGANIZER_DASHBOARD_PATH}?show=all`;
   return (
     <div className="flex flex-col gap-6">
       <Stats dashboard={dashboard} />
@@ -153,10 +161,7 @@ export function DashboardView({
             {includePast ? "All shifts" : "Upcoming shifts"}
           </h2>
           <p className="m-0 flex-1 text-[13px] text-[#5f5f58]">Cancelled shifts are not shown.</p>
-          <Link
-            href={includePast ? ORGANIZER_DASHBOARD_PATH : `${ORGANIZER_DASHBOARD_PATH}?show=all`}
-            className={secondaryButton}
-          >
+          <Link href={toggleHref} className={secondaryButton}>
             {includePast ? "Upcoming only" : "Include past shifts"}
           </Link>
         </div>

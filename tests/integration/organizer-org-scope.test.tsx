@@ -127,7 +127,7 @@ describe("events index", () => {
 
   it("opens the first managed org's first event when the URL names no org", async () => {
     await expect(EventsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
-      "NEXT_REDIRECT /organizer/events/spring-fair",
+      "NEXT_REDIRECT /organizer/events/food-drive",
     );
   });
 });

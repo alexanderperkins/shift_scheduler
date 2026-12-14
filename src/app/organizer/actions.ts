@@ -38,16 +38,20 @@ function refreshOn<T extends { status: string }>(result: T): T {
   return result;
 }
 
-/** Creates an event (eventId null) in the user's own org, or updates one. */
+/**
+ * Creates an event (eventId null) in `orgId`, the org the form was opened for, or updates one.
+ * createEvent checks that the user manages `orgId`; without one, their first managed org is used.
+ */
 export async function saveEventAction(
   eventId: string | null,
   raw: unknown,
+  orgId?: unknown,
 ): Promise<EventMutationResult> {
   const d = await deps();
   const fields = asFields(raw);
   const result =
     eventId === null
-      ? await createEvent(d, managedOrgId(d.user), fields)
+      ? await createEvent(d, orgId ?? managedOrgId(d.user), fields)
       : await updateEvent(d, eventId, fields);
   return refreshOn(result);
 }
