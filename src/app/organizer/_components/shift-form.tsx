@@ -6,7 +6,14 @@ import { useState, useTransition, type FormEvent } from "react";
 import { saveShiftAction } from "@/app/organizer/actions";
 import { Field } from "@/app/organizer/_components/field";
 import { useInBrowser } from "@/app/organizer/_components/use-in-browser";
-import { banner, button, card, cardTitle, input, primaryButton } from "@/app/organizer/_components/styles";
+import {
+  banner,
+  button,
+  card,
+  cardTitle,
+  input,
+  primaryButton,
+} from "@/app/organizer/_components/styles";
 import type { Shift } from "@/lib/domain/shift";
 import { validateShiftInput, type ShiftInputErrors } from "@/lib/domain/shift-input";
 import { isoToLocalInput, localInputToIso } from "@/lib/format/datetime-local";
@@ -56,7 +63,11 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [values, setValues] = useState(() => ({
-    start: shift ? isoToLocalInput(shift.start) : suggestedStart ? isoToLocalInput(suggestedStart) : "",
+    start: shift
+      ? isoToLocalInput(shift.start)
+      : suggestedStart
+        ? isoToLocalInput(suggestedStart)
+        : "",
     end: shift ? isoToLocalInput(shift.end) : "",
     minStaff: shift ? String(shift.minStaff) : "",
     maxStaff: shift ? String(shift.maxStaff) : "",
@@ -75,7 +86,11 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const raw = { ...values, start: localInputToIso(values.start), end: localInputToIso(values.end) };
+    const raw = {
+      ...values,
+      start: localInputToIso(values.start),
+      end: localInputToIso(values.end),
+    };
     const local = validateShiftInput(raw);
     if (!local.ok) {
       setErrors(local.errors);
@@ -89,7 +104,12 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
         if (shift) {
           router.push(`/organizer/events/${eventId}`, { scroll: false });
         } else {
-          setValues({ start: values.end, end: "", minStaff: values.minStaff, maxStaff: values.maxStaff });
+          setValues({
+            start: values.end,
+            end: "",
+            minStaff: values.minStaff,
+            maxStaff: values.maxStaff,
+          });
           setMessage({ kind: "ok", text: "Shift added." });
         }
       } else if (result.status === "invalid") {

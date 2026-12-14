@@ -1,4 +1,9 @@
-import { isBlank, parseWholeNumber, type FieldErrors, type Parsed } from "@/lib/domain/field-parsing";
+import {
+  isBlank,
+  parseWholeNumber,
+  type FieldErrors,
+  type Parsed,
+} from "@/lib/domain/field-parsing";
 
 export type ShiftInputField = "start" | "end" | "minStaff" | "maxStaff";
 

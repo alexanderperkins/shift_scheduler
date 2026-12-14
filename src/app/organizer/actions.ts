@@ -61,7 +61,9 @@ export async function saveShiftAction(
   const d = await deps();
   const fields = asFields(raw);
   const result =
-    shiftId === null ? await createShift(d, eventId, fields) : await updateShift(d, shiftId, fields);
+    shiftId === null
+      ? await createShift(d, eventId, fields)
+      : await updateShift(d, shiftId, fields);
   return refreshOn(result);
 }
 
