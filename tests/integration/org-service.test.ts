@@ -1,0 +1,341 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { CurrentUser, UserRecord } from "@/lib/domain/permissions";
+import { toCurrentUser } from "@/lib/domain/permissions";
+import { createInMemoryOrgRepository } from "@/lib/repositories/in-memory-org-repository";
+import type { OrgRepository } from "@/lib/repositories/org-repository";
+import { hashInviteToken } from "@/lib/orgs/invite-token";
+import {
+  changeMemberRole,
+  createInvite,
+  createOrg,
+  loadOrgAdmin,
+  previewInvite,
+  redeemInvite,
+  removeMember,
+  type OrgDeps,
+} from "@/lib/orgs/org-service";
+
+const users: UserRecord[] = [
+  { id: "u-admin", name: "Avery", memberships: [{ orgId: "org-a", role: "ORG_ADMIN" }] },
+  { id: "u-org", name: "Olivia", memberships: [{ orgId: "org-a", role: "ORGANIZER" }] },
+  { id: "u-vol", name: "Ana", memberships: [{ orgId: "org-a", role: "VOLUNTEER" }] },
+  { id: "u-other-admin", name: "Bo", memberships: [{ orgId: "org-b", role: "ORG_ADMIN" }] },
+  { id: "u-new", name: "Nia", memberships: [] },
+];
+const orgs = [
+  { id: "org-a", name: "Org A", slug: "org-a" },
+  { id: "org-b", name: "Org B", slug: "org-b" },
+];
+
+let repo: ReturnType<typeof createInMemoryOrgRepository>;
+let clock: Date;
+let tokens: number;
+
+beforeEach(() => {
+  repo = createInMemoryOrgRepository(orgs, users);
+  clock = new Date("2026-12-14T12:00:00.000Z");
+  tokens = 0;
+});
+
+/** The user as getCurrentUser would load them right now, memberships included. */
+function as(userId: string | null): OrgDeps {
+  const record = users.find((u) => u.id === userId);
+  const user: CurrentUser | null = record
+    ? toCurrentUser({ ...record, memberships: repo.membershipsOf(record.id) })
+    : null;
+  return { user, orgs: repo as OrgRepository, now: () => clock, newToken: () => `tok-${++tokens}` };
+}
+
+describe("createOrg", () => {
+  it("creates the org and makes the signed-in creator its org admin", async () => {
+    const result = await createOrg(as("u-new"), { name: "Campus Food Bank" });
+
+    expect(result.status).toBe("saved");
+    if (result.status !== "saved") return;
+    expect(await repo.get(result.id)).toMatchObject({
+      name: "Campus Food Bank",
+      slug: "campus-food-bank",
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([{ orgId: result.id, role: "ORG_ADMIN" }]);
+  });
+
+  it("picks the next free slug when the name's slug is taken", async () => {
+    await createOrg(as("u-new"), { name: "Org A" });
+    const third = await createOrg(as("u-new"), { name: "org a" });
+
+    if (third.status !== "saved") throw new Error("expected saved");
+    expect((await repo.get(third.id))?.slug).toBe("org-a-3");
+  });
+
+  it("refuses a signed-out visitor before validating", async () => {
+    expect(await createOrg(as(null), { name: "" })).toEqual({ status: "forbidden" });
+  });
+
+  it("returns field errors and creates nothing for an invalid name", async () => {
+    expect(await createOrg(as("u-new"), { name: " " })).toEqual({
+      status: "invalid",
+      errors: { name: "Organization name is required." },
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([]);
+  });
+});
+
+describe("createInvite", () => {
+  it("lets an org admin create a single-use link with a role that expires in 7 days", async () => {
+    const result = await createInvite(as("u-admin"), "org-a", "ORGANIZER");
+
+    expect(result).toEqual({
+      status: "saved",
+      token: "tok-1",
+      role: "ORGANIZER",
+      expiresAt: "2026-12-21T12:00:00.000Z",
+    });
+    expect(await repo.findInviteByTokenHash(hashInviteToken("tok-1"))).toMatchObject({
+      orgId: "org-a",
+      role: "ORGANIZER",
+      usedAt: null,
+    });
+  });
+
+  it("stores only a hash of the token", async () => {
+    await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
+    expect(await repo.findInviteByTokenHash("tok-1")).toBeNull();
+  });
+
+  it("refuses organizers, volunteers, signed-out visitors and admins of another org", async () => {
+    for (const userId of ["u-org", "u-vol", null, "u-other-admin"]) {
+      expect(await createInvite(as(userId), "org-a", "VOLUNTEER")).toEqual({
+        status: "forbidden",
+      });
+    }
+    expect(await repo.listOpenInvites("org-a", clock)).toEqual([]);
+  });
+
+  it("rejects an unknown role", async () => {
+    expect(await createInvite(as("u-admin"), "org-a", "SUPERUSER")).toEqual({
+      status: "invalid",
+      errors: { role: "Choose a role." },
+    });
+  });
+
+  it("refuses a non-string org id", async () => {
+    expect(await createInvite(as("u-admin"), 42, "VOLUNTEER")).toEqual({ status: "forbidden" });
+  });
+});
+
+describe("redeemInvite", () => {
+  async function inviteToken(role: "ORGANIZER" | "VOLUNTEER" = "ORGANIZER"): Promise<string> {
+    const result = await createInvite(as("u-admin"), "org-a", role);
+    if (result.status !== "saved") throw new Error("expected saved");
+    return result.token;
+  }
+
+  it("adds the signed-in user to the org with the invite's role", async () => {
+    const token = await inviteToken();
+
+    expect(await redeemInvite(as("u-new"), "org-a", token)).toEqual({
+      status: "joined",
+      orgId: "org-a",
+      role: "ORGANIZER",
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([{ orgId: "org-a", role: "ORGANIZER" }]);
+  });
+
+  it("rejects a reused invite", async () => {
+    const token = await inviteToken();
+    await redeemInvite(as("u-new"), "org-a", token);
+
+    expect(await redeemInvite(as("u-other-admin"), "org-a", token)).toEqual({
+      status: "rejected",
+      reason: "used",
+    });
+    expect(repo.membershipsOf("u-other-admin")).toEqual([{ orgId: "org-b", role: "ORG_ADMIN" }]);
+  });
+
+  it("rejects an expired invite", async () => {
+    const token = await inviteToken();
+    clock = new Date("2026-12-21T12:00:00.000Z");
+
+    expect(await redeemInvite(as("u-new"), "org-a", token)).toEqual({
+      status: "rejected",
+      reason: "expired",
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([]);
+  });
+
+  it("rejects an invite used through another org's link", async () => {
+    const token = await inviteToken();
+
+    expect(await redeemInvite(as("u-new"), "org-b", token)).toEqual({
+      status: "rejected",
+      reason: "wrong-org",
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([]);
+  });
+
+  it("rejects an unknown or malformed token", async () => {
+    expect(await redeemInvite(as("u-new"), "org-a", "nope")).toEqual({
+      status: "rejected",
+      reason: "not-found",
+    });
+    expect(await redeemInvite(as("u-new"), "org-a", 42)).toEqual({
+      status: "rejected",
+      reason: "not-found",
+    });
+    expect(await redeemInvite(as("u-new"), "org-a", "x".repeat(200))).toEqual({
+      status: "rejected",
+      reason: "not-found",
+    });
+  });
+
+  it("rejects a user who already belongs to the org, and leaves the invite unused", async () => {
+    const token = await inviteToken();
+
+    expect(await redeemInvite(as("u-vol"), "org-a", token)).toEqual({
+      status: "rejected",
+      reason: "already-member",
+    });
+    expect(await repo.findInviteByTokenHash(hashInviteToken(token))).toMatchObject({
+      usedAt: null,
+    });
+  });
+
+  it("refuses a signed-out visitor", async () => {
+    const token = await inviteToken();
+    expect(await redeemInvite(as(null), "org-a", token)).toEqual({ status: "forbidden" });
+  });
+
+  it("reports a lost race as used when the invite was redeemed in between", async () => {
+    const token = await inviteToken();
+    const deps = as("u-new");
+    const racing: OrgDeps = {
+      ...deps,
+      orgs: { ...repo, redeemInvite: async () => false } as OrgRepository,
+    };
+
+    expect(await redeemInvite(racing, "org-a", token)).toEqual({
+      status: "rejected",
+      reason: "used",
+    });
+  });
+});
+
+describe("previewInvite", () => {
+  it("shows the org name and role for a valid link without using it", async () => {
+    const created = await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
+    if (created.status !== "saved") throw new Error("expected saved");
+
+    expect(await previewInvite(as("u-new"), "org-a", created.token)).toEqual({
+      check: "ok",
+      orgName: "Org A",
+      role: "VOLUNTEER",
+    });
+    expect(await repo.listOpenInvites("org-a", clock)).toHaveLength(1);
+  });
+
+  it("names no org for a link that doesn't match its invite", async () => {
+    const created = await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
+    if (created.status !== "saved") throw new Error("expected saved");
+
+    expect(await previewInvite(as("u-new"), "org-b", created.token)).toEqual({
+      check: "wrong-org",
+      orgName: null,
+      role: null,
+    });
+    expect(await previewInvite(as("u-new"), "org-a", "nope")).toEqual({
+      check: "not-found",
+      orgName: null,
+      role: null,
+    });
+  });
+});
+
+describe("loadOrgAdmin", () => {
+  it("gives an org admin the org, its members and its open invites", async () => {
+    await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
+
+    const result = await loadOrgAdmin(as("u-admin"), "org-a");
+
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.org).toEqual({ id: "org-a", name: "Org A", slug: "org-a" });
+    expect(result.members.map((m) => m.userId)).toEqual(["u-admin", "u-vol", "u-org"]);
+    expect(result.invites).toEqual([
+      expect.objectContaining({ role: "VOLUNTEER", expiresAt: "2026-12-21T12:00:00.000Z" }),
+    ]);
+  });
+
+  it("refuses anyone who is not an admin of that org", async () => {
+    expect(await loadOrgAdmin(as("u-org"), "org-a")).toEqual({ status: "forbidden" });
+    expect(await loadOrgAdmin(as("u-other-admin"), "org-a")).toEqual({ status: "forbidden" });
+    expect(await loadOrgAdmin(as(null), "org-a")).toEqual({ status: "forbidden" });
+  });
+
+  it("reports an org the admin's membership points at but that no longer exists", async () => {
+    const deps = as("u-admin");
+    const gone: OrgDeps = { ...deps, orgs: { ...repo, get: async () => null } as OrgRepository };
+    expect(await loadOrgAdmin(gone, "org-a")).toEqual({ status: "not-found" });
+  });
+});
+
+describe("changeMemberRole", () => {
+  it("lets an admin promote a volunteer to organizer and demote an organizer", async () => {
+    expect(await changeMemberRole(as("u-admin"), "org-a", "u-vol", "ORGANIZER")).toEqual({
+      status: "saved",
+    });
+    expect(await changeMemberRole(as("u-admin"), "org-a", "u-org", "VOLUNTEER")).toEqual({
+      status: "saved",
+    });
+    expect(repo.membershipsOf("u-vol")).toEqual([{ orgId: "org-a", role: "ORGANIZER" }]);
+    expect(repo.membershipsOf("u-org")).toEqual([{ orgId: "org-a", role: "VOLUNTEER" }]);
+  });
+
+  it("blocks demoting the last admin", async () => {
+    expect(await changeMemberRole(as("u-admin"), "org-a", "u-admin", "ORGANIZER")).toEqual({
+      status: "last-admin",
+    });
+    expect(repo.membershipsOf("u-admin")).toEqual([{ orgId: "org-a", role: "ORG_ADMIN" }]);
+  });
+
+  it("refuses non-admins before looking at the input", async () => {
+    expect(await changeMemberRole(as("u-org"), "org-a", "u-vol", "BAD")).toEqual({
+      status: "forbidden",
+    });
+    expect(await changeMemberRole(as("u-other-admin"), "org-a", "u-vol", "ORGANIZER")).toEqual({
+      status: "forbidden",
+    });
+  });
+
+  it("rejects an unknown role and a user outside the org", async () => {
+    expect(await changeMemberRole(as("u-admin"), "org-a", "u-vol", "BOSS")).toEqual({
+      status: "invalid",
+      errors: { role: "Choose a role." },
+    });
+    expect(await changeMemberRole(as("u-admin"), "org-a", "u-new", "ORGANIZER")).toEqual({
+      status: "not-found",
+    });
+    expect(await changeMemberRole(as("u-admin"), "org-a", 7, "ORGANIZER")).toEqual({
+      status: "not-found",
+    });
+  });
+});
+
+describe("removeMember", () => {
+  it("lets an admin remove a member", async () => {
+    expect(await removeMember(as("u-admin"), "org-a", "u-org")).toEqual({ status: "saved" });
+    expect(repo.membershipsOf("u-org")).toEqual([]);
+  });
+
+  it("blocks removing the last admin", async () => {
+    expect(await removeMember(as("u-admin"), "org-a", "u-admin")).toEqual({
+      status: "last-admin",
+    });
+  });
+
+  it("refuses non-admins and reports non-members", async () => {
+    expect(await removeMember(as("u-org"), "org-a", "u-vol")).toEqual({ status: "forbidden" });
+    expect(await removeMember(as("u-admin"), "org-a", "u-other-admin")).toEqual({
+      status: "not-found",
+    });
+  });
+});

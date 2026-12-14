@@ -4,6 +4,7 @@ import {
   checkInvite,
   checkMemberChange,
   inviteExpiry,
+  isOrgAdmin,
   parseRole,
   slugify,
   validateOrgInput,
@@ -181,5 +182,28 @@ describe("checkMemberChange", () => {
 
   it("allows keeping the last admin as admin (a no-op change)", () => {
     expect(checkMemberChange(members, "u-admin", "ORG_ADMIN")).toBe("ok");
+  });
+});
+
+describe("isOrgAdmin", () => {
+  const user = {
+    id: "u-1",
+    name: "U",
+    memberships: [
+      { orgId: "org-a", role: "ORG_ADMIN" as const },
+      { orgId: "org-b", role: "ORGANIZER" as const },
+    ],
+    orgId: "org-a",
+    role: "ORG_ADMIN" as const,
+  };
+
+  it("is true only for an org the user administers", () => {
+    expect(isOrgAdmin(user, "org-a")).toBe(true);
+    expect(isOrgAdmin(user, "org-b")).toBe(false);
+    expect(isOrgAdmin(user, "org-c")).toBe(false);
+  });
+
+  it("is false for a signed-out visitor", () => {
+    expect(isOrgAdmin(null, "org-a")).toBe(false);
   });
 });

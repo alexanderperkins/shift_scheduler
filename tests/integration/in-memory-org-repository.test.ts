@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import {
+  createInMemoryOrgRepository,
+  withInMemoryMemberships,
+} from "@/lib/repositories/in-memory-org-repository";
+import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-repository";
+import type { UserRecord } from "@/lib/domain/permissions";
+
+const org = { id: "org-a", name: "Org A", slug: "org-a" };
+const users: UserRecord[] = [
+  { id: "u-admin", name: "Avery", memberships: [{ orgId: "org-a", role: "ORG_ADMIN" }] },
+  { id: "u-vol", name: "Ana", memberships: [{ orgId: "org-a", role: "VOLUNTEER" }] },
+  { id: "u-new", name: null, memberships: [] },
+];
+const now = new Date("2026-12-14T12:00:00.000Z");
+
+function newRepo() {
+  return createInMemoryOrgRepository([org], users);
+}
+
+function newInvite(overrides: { expiresAt?: string; tokenHash?: string } = {}) {
+  return {
+    orgId: "org-a",
+    role: "ORGANIZER" as const,
+    tokenHash: "hash-1",
+    expiresAt: "2026-12-21T12:00:00.000Z",
+    createdById: "u-admin",
+    ...overrides,
+  };
+}
+
+describe("in-memory OrgRepository", () => {
+  it("creates an org with its creator as the only org admin", async () => {
+    const repo = newRepo();
+
+    const created = await repo.createWithAdmin({ name: "Food Bank", slug: "food-bank" }, "u-new");
+
+    expect(created).toMatchObject({ name: "Food Bank", slug: "food-bank" });
+    expect(await repo.get(created.id)).toEqual(created);
+    expect(await repo.listMembers(created.id)).toEqual([
+      { userId: "u-new", name: "Unnamed user", role: "ORG_ADMIN" },
+    ]);
+    expect(await repo.slugExists("food-bank")).toBe(true);
+    expect(await repo.slugExists("nope")).toBe(false);
+  });
+
+  it("returns null for an unknown org", async () => {
+    expect(await newRepo().get("missing")).toBeNull();
+  });
+
+  it("lists members admins first, then by name", async () => {
+    const repo = newRepo();
+    await repo.setRole("org-a", "u-vol", "ORGANIZER");
+
+    expect(await repo.listMembers("org-a")).toEqual([
+      { userId: "u-admin", name: "Avery", role: "ORG_ADMIN" },
+      { userId: "u-vol", name: "Ana", role: "ORGANIZER" },
+    ]);
+  });
+
+  it("removes a member", async () => {
+    const repo = newRepo();
+    await repo.removeMember("org-a", "u-vol");
+
+    expect((await repo.listMembers("org-a")).map((m) => m.userId)).toEqual(["u-admin"]);
+    expect(repo.membershipsOf("u-vol")).toEqual([]);
+  });
+
+  it("stores an invite, finds it by token hash and lists it while open", async () => {
+    const repo = newRepo();
+    const invite = await repo.createInvite(newInvite());
+
+    expect(invite).toMatchObject({ orgId: "org-a", role: "ORGANIZER", usedAt: null });
+    expect(await repo.findInviteByTokenHash("hash-1")).toEqual(invite);
+    expect(await repo.findInviteByTokenHash("other")).toBeNull();
+    expect(await repo.listOpenInvites("org-a", now)).toEqual([invite]);
+    expect(await repo.listOpenInvites("org-b", now)).toEqual([]);
+  });
+
+  it("does not list expired invites as open", async () => {
+    const repo = newRepo();
+    await repo.createInvite(newInvite({ expiresAt: now.toISOString() }));
+
+    expect(await repo.listOpenInvites("org-a", now)).toEqual([]);
+  });
+
+  it("redeems an invite once: marks it used and adds the membership", async () => {
+    const repo = newRepo();
+    const invite = await repo.createInvite(newInvite());
+
+    expect(await repo.redeemInvite(invite.id, "u-new", now)).toBe(true);
+    expect(await repo.redeemInvite(invite.id, "u-new", now)).toBe(false);
+
+    expect(await repo.findInviteByTokenHash("hash-1")).toMatchObject({
+      usedAt: now.toISOString(),
+    });
+    expect(repo.membershipsOf("u-new")).toEqual([{ orgId: "org-a", role: "ORGANIZER" }]);
+    expect(await repo.listOpenInvites("org-a", now)).toEqual([]);
+  });
+
+  it("does not redeem an unknown invite", async () => {
+    expect(await newRepo().redeemInvite("missing", "u-new", now)).toBe(false);
+  });
+});
+
+describe("withInMemoryMemberships", () => {
+  it("serves the user's current memberships from the org repository", async () => {
+    const orgs = newRepo();
+    const userRepo = withInMemoryMemberships(createInMemoryUserRepository(users), orgs);
+
+    const created = await orgs.createWithAdmin({ name: "B", slug: "b" }, "u-new");
+    const user = await userRepo.findCurrentUser("u-new");
+
+    expect(user).toMatchObject({
+      id: "u-new",
+      memberships: [{ orgId: created.id, role: "ORG_ADMIN" }],
+      orgId: created.id,
+      role: "ORG_ADMIN",
+    });
+  });
+
+  it("returns null for an unknown user", async () => {
+    const userRepo = withInMemoryMemberships(createInMemoryUserRepository(users), newRepo());
+    expect(await userRepo.findCurrentUser("nobody")).toBeNull();
+  });
+});
