@@ -80,6 +80,7 @@ describe("loadInbox", () => {
           invitedByName: "Olivia Organizer",
         },
       ],
+      answered: [],
       notices: [
         {
           id: "id-2",
@@ -95,7 +96,13 @@ describe("loadInbox", () => {
   it("shows nothing of other volunteers' invitations", async () => {
     const result = await loadInbox(await makeDeps(volunteer("vol-ben")));
 
-    expect(result).toEqual({ status: "ok", unreadCount: 0, invitations: [], notices: [] });
+    expect(result).toEqual({
+      status: "ok",
+      unreadCount: 0,
+      invitations: [],
+      answered: [],
+      notices: [],
+    });
   });
 
   it("needs a signed-in user", async () => {
@@ -129,6 +136,24 @@ describe("respondToInvitation", () => {
 
     expect(await respondToInvitation(deps, "id-1", "decline")).toEqual({ status: "declined" });
     expect(await deps.invitations.listPending()).toEqual([]);
+  });
+
+  it("keeps answered invitations to upcoming shifts in the inbox, so the answer stays visible", async () => {
+    const deps = await makeDeps(volunteer("vol-ana"));
+    await respondToInvitation(deps, "id-1", "accept");
+
+    const inbox = await loadInbox(deps);
+
+    expect(inbox.status === "ok" && inbox.invitations).toEqual([]);
+    expect(inbox.status === "ok" && inbox.answered).toEqual([
+      {
+        id: "id-1",
+        eventName: "Food Drive",
+        start: at("11:00"),
+        end: at("13:00"),
+        status: "accepted",
+      },
+    ]);
   });
 
   it("only the invited volunteer can answer", async () => {
