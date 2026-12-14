@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: OrganizerLayout } = await import("@/app/organizer/layout");
+const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");

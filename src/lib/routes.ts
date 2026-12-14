@@ -5,6 +5,9 @@ export const HOME_PATH = "/";
 /** The organizer dashboard (#10). It shows the user's first managed org. */
 export const ORGANIZER_DASHBOARD_PATH = "/organizer/dashboard";
 
+/** The organizer console's event list (#9). */
+export const ORGANIZER_EVENTS_PATH = "/organizer/events";
+
 export function organizerEventPath(eventId: string): string {
   return `/organizer/events/${encodeURIComponent(eventId)}`;
 }

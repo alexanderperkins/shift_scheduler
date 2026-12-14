@@ -21,8 +21,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { default: DashboardPage } = await import("@/app/organizer/dashboard/page");
-const { default: OrganizerLayout } = await import("@/app/organizer/layout");
-const { default: OrganizerPage } = await import("@/app/organizer/page");
+const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
+const { default: OrganizerPage } = await import("@/app/organizer/(console)/page");
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
