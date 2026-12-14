@@ -29,6 +29,23 @@ function user(role: Role, id = "vol-a"): CurrentUser {
   return { id, name: "Test User", memberships: [{ orgId: "org-1", role }], orgId: "org-1", role };
 }
 
+/** A signed-in user who belongs to no org yet. */
+const noOrgUser: CurrentUser = {
+  id: "vol-a",
+  name: "New User",
+  memberships: [],
+  orgId: null,
+  role: null,
+};
+
+/** Every kind of signed-in user: availability is the person's own, whatever their orgs. */
+const signedInUsers = [
+  ["a volunteer", user("VOLUNTEER")],
+  ["an organizer", user("ORGANIZER")],
+  ["an org admin", user("ORG_ADMIN")],
+  ["a user in no org", noOrgUser],
+] as const;
+
 function setup(currentUser: CurrentUser | null, seed: Availability[] = []) {
   let n = 0;
   const availability = createInMemoryAvailabilityRepository(seed, { newId: () => `new-${++n}` });
@@ -55,11 +72,17 @@ describe("listMyAvailability", () => {
     });
   });
 
-  it.each([
-    ["a signed-out visitor", null],
-    ["an organizer who is not a volunteer", user("ORGANIZER")],
-  ])("is forbidden for %s", async (_label, currentUser) => {
-    expect(await listMyAvailability(setup(currentUser, [theirs]).deps)).toEqual({
+  it.each(signedInUsers)("lets %s read their own windows", async (_label, currentUser) => {
+    const { deps } = setup(currentUser, [mine("a1", "08:00", "09:00"), theirs]);
+
+    expect(await listMyAvailability(deps)).toEqual({
+      status: "ok",
+      windows: [{ id: "a1", start: at("08:00"), end: at("09:00") }],
+    });
+  });
+
+  it("is forbidden for a signed-out visitor", async () => {
+    expect(await listMyAvailability(setup(null, [theirs]).deps)).toEqual({
       status: "forbidden",
     });
   });
@@ -112,12 +135,15 @@ describe("addAvailability", () => {
     expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
   });
 
-  it.each([
-    ["a signed-out visitor", null],
-    ["an organizer who is not a volunteer", user("ORGANIZER")],
-    ["an org admin who is not a volunteer", user("ORG_ADMIN")],
-  ])("is forbidden for %s, before the input is checked", async (_label, currentUser) => {
+  it.each(signedInUsers)("lets %s save their own window", async (_label, currentUser) => {
     const { deps, availability } = setup(currentUser);
+
+    expect(await addAvailability(deps, valid)).toMatchObject({ status: "saved" });
+    expect(await availability.listByVolunteer("vol-a")).toHaveLength(1);
+  });
+
+  it("is forbidden for a signed-out visitor, before the input is checked", async () => {
+    const { deps, availability } = setup(null);
 
     expect(await addAvailability(deps, { start: "nope" })).toEqual({ status: "forbidden" });
     expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
@@ -139,6 +165,13 @@ describe("removeAvailability", () => {
 
     expect(await removeAvailability(deps, "a1")).toEqual({ status: "removed" });
     expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
+  });
+
+  it.each(signedInUsers)("lets %s remove their own window", async (_label, currentUser) => {
+    const { deps, availability } = setup(currentUser, [mine("a1", "09:00", "10:00")]);
+
+    expect(await removeAvailability(deps, "a1")).toEqual({ status: "removed" });
+    expect(await availability.listByVolunteer("vol-a")).toEqual([]);
   });
 
   it("reports another volunteer's window as not found and keeps it", async () => {

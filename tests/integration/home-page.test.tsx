@@ -204,4 +204,12 @@ describe("SiteNav", () => {
     expect(volunteer).toMatch(linkTo(MY_SHIFTS_PATH));
     expect(volunteer).toContain("Sign out");
   });
+
+  it("links every signed-in user to their availability, whatever their orgs", () => {
+    const manager = renderToStaticMarkup(<SiteNav userName="Olivia" managesAnyOrg />);
+    const anyone = renderToStaticMarkup(<SiteNav userName="New" managesAnyOrg={false} />);
+
+    expect(manager).toMatch(linkTo(AVAILABILITY_PATH));
+    expect(anyone).toMatch(linkTo(AVAILABILITY_PATH));
+  });
 });

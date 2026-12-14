@@ -79,13 +79,13 @@ describe("availability Server Actions", () => {
     });
   });
 
-  it("is forbidden for an organizer who is not a volunteer", async () => {
+  it("lets an organizer save their own window, but not remove a volunteer's", async () => {
     getSessionUserId.mockResolvedValue("user-organizer");
 
-    expect(await addAvailabilityAction(window)).toEqual({ status: "forbidden" });
+    expect(await addAvailabilityAction(window)).toMatchObject({ status: "saved" });
+    expect(await getAvailabilityRepository().listByVolunteer("user-organizer")).toHaveLength(1);
     await removeAvailabilityAction(removeForm("avail-ana-fair"));
-    const mine = await getAvailabilityRepository().listByVolunteer("vol-ana");
-    expect(mine.map((w) => w.id)).toContain("avail-ana-fair");
-    expect(revalidatePath).not.toHaveBeenCalled();
+    const anas = await getAvailabilityRepository().listByVolunteer("vol-ana");
+    expect(anas.map((w) => w.id)).toContain("avail-ana-fair");
   });
 });
