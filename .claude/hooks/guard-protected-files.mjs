@@ -52,12 +52,22 @@ export function findBlockReason(repoPath, mergedMigrations) {
 export function listMergedMigrations(projectDir) {
   for (const ref of ["origin/main", "main", "HEAD"]) {
     try {
-      const out = execFileSync("git", ["ls-tree", "-d", "--name-only", `${ref}:${MIGRATIONS_DIR}`], {
-        cwd: projectDir,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-      return { ref, migrations: out.split("\n").map((line) => line.trim()).filter(Boolean) };
+      const out = execFileSync(
+        "git",
+        ["ls-tree", "-d", "--name-only", `${ref}:${MIGRATIONS_DIR}`],
+        {
+          cwd: projectDir,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        },
+      );
+      return {
+        ref,
+        migrations: out
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      };
     } catch {
       // try the next ref
     }
@@ -100,7 +110,8 @@ export function evaluate(payload, projectDir, list = listMergedMigrations) {
         } instead. Run \`git fetch origin main\`.`;
   for (const filePath of filePaths) {
     const reason = findBlockReason(toRepoPath(filePath, projectDir), migrations);
-    if (reason) return { block: `Blocked by .claude/hooks/guard-protected-files.mjs: ${reason}`, warning };
+    if (reason)
+      return { block: `Blocked by .claude/hooks/guard-protected-files.mjs: ${reason}`, warning };
   }
   return { block: null, warning };
 }

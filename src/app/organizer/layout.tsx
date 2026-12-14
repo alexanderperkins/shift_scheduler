@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { EventNav, type EventNavItem } from "@/app/organizer/_components/event-nav";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { signOutAction } from "@/app/signin/actions";
+import { TopNav } from "@/app/organizer/_components/top-nav";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
 import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
@@ -48,7 +49,7 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
           <span aria-hidden="true" className="size-2.5 rounded-xs bg-alarm" />
           Event Shift Scheduler
         </span>
-        <span className="border-b-2 border-alarm py-[15px] font-medium text-white">Events</span>
+        <TopNav />
         <span className="ml-auto flex items-center gap-2 text-[13px] text-side-text">
           <span className="hidden sm:inline">{user?.name ?? "Not signed in"}</span>
           <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
@@ -70,7 +71,9 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
         <h2 className="mx-2 mb-2 hidden text-xs font-semibold text-side-muted md:block">Events</h2>
         {orgId && <EventNav events={events} />}
       </aside>
-      <main className="px-4 pt-5 pb-12 md:px-[max(16px,2.4vw)]">{orgId ? children : <NoAccess />}</main>
+      <main className="px-4 pt-5 pb-12 md:px-[max(16px,2.4vw)]">
+        {orgId ? children : <NoAccess />}
+      </main>
     </div>
   );
 }

@@ -76,7 +76,11 @@ async function main(): Promise<void> {
       maxStaff: shift.maxStaff,
       cancelled: shift.cancelled,
     };
-    await prisma.shift.upsert({ where: { id: shift.id }, update: data, create: { id: shift.id, ...data } });
+    await prisma.shift.upsert({
+      where: { id: shift.id },
+      update: data,
+      create: { id: shift.id, ...data },
+    });
     await prisma.shiftAssignment.createMany({
       data: shift.assignedVolunteerIds.map((userId) => ({ shiftId: shift.id, userId })),
       skipDuplicates: true,

@@ -9,7 +9,10 @@ type Interval = { readonly start: number; readonly end: number };
 const MS_PER_MINUTE = 60_000;
 
 /** The part of a record that counts: inside its shift's [start, end), or null if the record doesn't count at all. */
-function countedInterval(record: AttendanceRecord, shift: ShiftWindow | undefined): Interval | null {
+function countedInterval(
+  record: AttendanceRecord,
+  shift: ShiftWindow | undefined,
+): Interval | null {
   if (!record.confirmed || record.checkOut === null || !shift || shift.cancelled) return null;
   const start = Math.max(Date.parse(record.checkIn), Date.parse(shift.start));
   const end = Math.min(Date.parse(record.checkOut), Date.parse(shift.end));
