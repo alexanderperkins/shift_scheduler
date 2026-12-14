@@ -89,7 +89,10 @@ export function OrgMembersView({
         )}
       </section>
 
-      <section className={`${card} p-0`} aria-labelledby="h-members">
+      <section
+        className="rounded-lg border border-ops-line bg-ops-card"
+        aria-labelledby="h-members"
+      >
         <h2 id="h-members" className={`${cardTitle} border-b border-ops-line px-4 py-3`}>
           Members ({members.length})
         </h2>
