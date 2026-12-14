@@ -206,6 +206,19 @@ describe("buildHomeSummary", () => {
       expect(summary.upcomingShifts).toEqual([]);
     });
 
+    it("leaves out shifts on another org's event even when that event is passed in", () => {
+      const shifts = [
+        shift("theirs", "gala", at(20, "09:00"), at(20, "11:00"), {
+          assignedVolunteerIds: ["ana"],
+        }),
+      ];
+      const summary = buildHomeSummary(
+        input({ user: volunteer, events: [...events, event("gala", "org-z")], shifts }),
+      );
+
+      expect(summary.upcomingShifts).toEqual([]);
+    });
+
     it("shows only the next few shifts", () => {
       const shifts = [20, 21, 22, 23, 24].map((day) =>
         shift(`s${day}`, "fair", at(day, "09:00"), at(day, "10:00"), {
