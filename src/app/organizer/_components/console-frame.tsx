@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { BackLink } from "@/app/_components/back-link";
 import { EventNav, type EventNavItem } from "@/app/organizer/_components/event-nav";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
@@ -36,12 +36,7 @@ export function ConsoleFrame({
 }) {
   return (
     <>
-      <Link
-        href={organizerDashboardPath(orgId)}
-        className="text-sm font-medium text-[#0f766e] hover:underline"
-      >
-        ← Dashboard
-      </Link>
+      <BackLink href={organizerDashboardPath(orgId)} label="Dashboard" />
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="self-start rounded-[14px] border border-[#e5e5e0] bg-white p-3">
           <h2 className="mx-2 mt-1 mb-2 text-xs font-semibold tracking-wide text-[#5f5f58] uppercase">

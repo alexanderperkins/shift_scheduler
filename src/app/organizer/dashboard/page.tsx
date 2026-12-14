@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/app/_components/back-link";
 import { SiteNav } from "@/app/_components/site-nav";
 import { DashboardView } from "@/app/organizer/_components/dashboard-view";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loadDashboard } from "@/lib/organizer/dashboard-service";
 import { getEventRepository, getOrgRepository, getShiftRepository } from "@/lib/repositories";
-import { ORGANIZER_DASHBOARD_PATH, organizerEventsPath } from "@/lib/routes";
+import { ORGANIZER_DASHBOARD_PATH, orgAdminPath, organizerEventsPath } from "@/lib/routes";
 
 // Read on every request so staffing changes and the clock are always current.
 export const dynamic = "force-dynamic";
@@ -43,7 +44,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       <main className="mx-auto box-border flex w-full max-w-[1200px] flex-col gap-6 px-6 pt-8 pb-14">
         {result.status === "ok" ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <BackLink href={orgAdminPath(result.orgId)} label={orgName ?? result.orgId} />
+            <div className="-mt-3 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="m-0 text-[30px] font-bold tracking-tight">Dashboard</h1>
                 {orgName && <p className="m-0 mt-1 text-[15px] text-[#5f5f58]">{orgName}</p>}
