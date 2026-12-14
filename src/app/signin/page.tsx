@@ -43,7 +43,7 @@ export default async function SignInPage({
                     >
                       <span className="font-medium">Sign in as {account.name}</span>
                       <span className="rounded bg-ops-gry px-[7px] py-0.5 text-[11px] font-semibold text-ops-gry-ink">
-                        {ROLE_LABELS[account.role]}
+                        {account.role ? ROLE_LABELS[account.role] : "No org yet"}
                       </span>
                     </button>
                   </form>

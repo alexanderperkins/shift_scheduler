@@ -14,6 +14,7 @@ import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-reposit
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
+import { seedInvites } from "@/lib/repositories/seed-invites";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
 import { seedUserRecords } from "@/lib/repositories/seed-users";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
@@ -54,7 +55,11 @@ export function getUserRepository(): UserRepository {
 
 /** Without a database, orgs and memberships live in one in-memory store that the user repository also reads. */
 function inMemoryOrgs(): InMemoryOrgRepository {
-  cache.inMemoryOrgRepository ??= createInMemoryOrgRepository([DEMO_ORG], seedUserRecords);
+  cache.inMemoryOrgRepository ??= createInMemoryOrgRepository(
+    [DEMO_ORG],
+    seedUserRecords,
+    seedInvites,
+  );
   return cache.inMemoryOrgRepository;
 }
 

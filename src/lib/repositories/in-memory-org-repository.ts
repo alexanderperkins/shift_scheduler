@@ -24,12 +24,13 @@ const UNNAMED = "Unnamed user";
 export function createInMemoryOrgRepository(
   seedOrgs: readonly OrgSummary[],
   seedUsers: readonly UserRecord[],
+  seedInvites: readonly StoredInvite[] = [],
 ): InMemoryOrgRepository {
   const orgs = new Map(seedOrgs.map((org) => [org.id, org]));
   const names = new Map(seedUsers.map((user) => [user.id, user.name ?? UNNAMED]));
   // Keyed by `${orgId}/${userId}`.
   const memberships = new Map<string, { orgId: string; userId: string; role: Role }>();
-  const invites = new Map<string, StoredInvite>();
+  const invites = new Map(seedInvites.map((invite) => [invite.id, invite]));
   let nextId = 1;
 
   const key = (orgId: string, userId: string) => `${orgId}/${userId}`;
