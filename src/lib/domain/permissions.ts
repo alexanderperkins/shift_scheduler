@@ -22,3 +22,13 @@ export function canManageEvents(user: CurrentUser | null, orgId: string): boolea
 export function managedOrgId(user: CurrentUser | null): string | null {
   return user?.memberships.find((m) => EVENT_MANAGER_ROLES.includes(m.role))?.orgId ?? null;
 }
+
+/** True when `user` has the VOLUNTEER role in `orgId`. Signed-out visitors (null) never do. */
+export function canVolunteerIn(user: CurrentUser | null, orgId: string): boolean {
+  throw new Error(`not implemented: canVolunteerIn(${user?.id}, ${orgId})`);
+}
+
+/** The ids of the orgs where `user` is a volunteer, in membership order. */
+export function volunteerOrgIds(user: CurrentUser | null): string[] {
+  throw new Error(`not implemented: volunteerOrgIds(${user?.id})`);
+}

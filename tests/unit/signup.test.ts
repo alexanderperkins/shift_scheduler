@@ -4,6 +4,8 @@ import { checkSignup } from "@/lib/domain/signup";
 
 const DAY = "2026-12-05";
 const VOL = "vol-a";
+/** Before every fixture shift, so the started-shift rule never fires unless a test asks for it. */
+const NOW = "2026-12-01T00:00:00.000Z";
 
 /** A shift on one fixed UTC day, from "HH:MM" times. Every field is explicit or overridable. */
 function makeShift(
@@ -29,7 +31,7 @@ function makeShift(
 describe("checkSignup: allowed", () => {
   it("allows signup when the volunteer has no other shifts", () => {
     const shifts = [makeShift("new", "13:00", "15:00", ["vol-b"])];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: true });
   });
 
   it.each([
@@ -40,7 +42,7 @@ describe("checkSignup: allowed", () => {
       makeShift("mine", "13:00", "15:00", [VOL]),
       makeShift("new", start, end, []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: true });
   });
 
   it("allows signup when the only overlapping shift they are on is cancelled", () => {
@@ -48,7 +50,7 @@ describe("checkSignup: allowed", () => {
       makeShift("mine", "13:00", "15:00", [VOL], { cancelled: true }),
       makeShift("new", "14:00", "16:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: true });
   });
 
   it("allows signup when a different volunteer is on an overlapping shift", () => {
@@ -56,12 +58,12 @@ describe("checkSignup: allowed", () => {
       makeShift("other", "13:00", "15:00", ["vol-b"]),
       makeShift("new", "14:00", "16:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: true });
   });
 
   it("allows signup when one spot is left", () => {
     const shifts = [makeShift("new", "13:00", "15:00", ["vol-b"], { maxStaff: 2 })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: true });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: true });
   });
 });
 
@@ -71,7 +73,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("mine", "13:00", "15:00", [VOL]),
       makeShift("new", "14:00", "16:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["mine"],
@@ -83,7 +85,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("mine", "13:00", "15:00", [VOL]),
       makeShift("new", "14:59", "17:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["mine"],
@@ -98,7 +100,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("mine", mineStart, mineEnd, [VOL]),
       makeShift("new", newStart, newEnd, []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["mine"],
@@ -110,7 +112,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("mine", "13:00", "15:00", [VOL]),
       makeShift("new", "13:00", "15:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["mine"],
@@ -122,7 +124,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("mine", "13:00", "15:00", [VOL], { eventId: "evt-other" }),
       makeShift("new", "14:00", "16:00", []),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["mine"],
@@ -137,7 +139,7 @@ describe("checkSignup: blocked by overlap", () => {
       makeShift("unrelated", "20:00", "21:00", [VOL]),
       makeShift("early-a", "12:00", "14:00", [VOL]),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "overlap",
       conflictingShiftIds: ["early-a", "early-b", "late"],
@@ -148,7 +150,7 @@ describe("checkSignup: blocked by overlap", () => {
 describe("checkSignup: blocked by other rules", () => {
   it("blocks signup for an unknown shift id", () => {
     const shifts = [makeShift("s1", "13:00", "15:00", [])];
-    expect(checkSignup(shifts, VOL, "missing")).toEqual({
+    expect(checkSignup(shifts, VOL, "missing", NOW)).toEqual({
       allowed: false,
       reason: "unknown-shift",
     });
@@ -156,7 +158,7 @@ describe("checkSignup: blocked by other rules", () => {
 
   it("blocks signup for a cancelled shift", () => {
     const shifts = [makeShift("new", "13:00", "15:00", [], { cancelled: true })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "shift-cancelled",
     });
@@ -164,7 +166,7 @@ describe("checkSignup: blocked by other rules", () => {
 
   it("blocks signup when the volunteer is already assigned to the shift", () => {
     const shifts = [makeShift("new", "13:00", "15:00", [VOL])];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "already-assigned",
     });
@@ -172,26 +174,26 @@ describe("checkSignup: blocked by other rules", () => {
 
   it("blocks signup when the shift is exactly at maxStaff", () => {
     const shifts = [makeShift("new", "13:00", "15:00", ["vol-b", "vol-c"], { maxStaff: 2 })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: false, reason: "shift-full" });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: false, reason: "shift-full" });
   });
 
   it("blocks signup when the shift is already overstaffed", () => {
     const shifts = [
       makeShift("new", "13:00", "15:00", ["vol-b", "vol-c", "vol-d"], { maxStaff: 2 }),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: false, reason: "shift-full" });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: false, reason: "shift-full" });
   });
 
   it("blocks signup when maxStaff is 0", () => {
     const shifts = [makeShift("new", "13:00", "15:00", [], { minStaff: 0, maxStaff: 0 })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: false, reason: "shift-full" });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: false, reason: "shift-full" });
   });
 });
 
 describe("checkSignup: precedence and purity", () => {
   it("reports cancelled before already-assigned or full", () => {
     const shifts = [makeShift("new", "13:00", "15:00", [VOL], { cancelled: true, maxStaff: 1 })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "shift-cancelled",
     });
@@ -199,7 +201,7 @@ describe("checkSignup: precedence and purity", () => {
 
   it("reports already-assigned before full", () => {
     const shifts = [makeShift("new", "13:00", "15:00", [VOL], { maxStaff: 1 })];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({
       allowed: false,
       reason: "already-assigned",
     });
@@ -210,7 +212,7 @@ describe("checkSignup: precedence and purity", () => {
       makeShift("mine", "13:00", "15:00", [VOL]),
       makeShift("new", "14:00", "16:00", ["vol-b"], { maxStaff: 1 }),
     ];
-    expect(checkSignup(shifts, VOL, "new")).toEqual({ allowed: false, reason: "shift-full" });
+    expect(checkSignup(shifts, VOL, "new", NOW)).toEqual({ allowed: false, reason: "shift-full" });
   });
 
   it("does not mutate its input", () => {
@@ -225,8 +227,43 @@ describe("checkSignup: precedence and purity", () => {
     Object.freeze(shifts);
     const snapshot = structuredClone(shifts);
 
-    checkSignup(shifts, VOL, "new");
+    checkSignup(shifts, VOL, "new", NOW);
 
     expect(shifts).toEqual(snapshot);
+  });
+});
+
+describe("checkSignup: blocked once the shift has started", () => {
+  it.each([
+    ["exactly at start", `${DAY}T13:00:00.000Z`],
+    ["during the shift", `${DAY}T14:00:00.000Z`],
+    ["after the shift ended", `${DAY}T16:00:00.000Z`],
+  ])("blocks signup %s", (_label, now) => {
+    const shifts = [makeShift("new", "13:00", "15:00", [])];
+    expect(checkSignup(shifts, VOL, "new", now)).toEqual({
+      allowed: false,
+      reason: "shift-started",
+    });
+  });
+
+  it("allows signup one millisecond before the shift starts", () => {
+    const shifts = [makeShift("new", "13:00", "15:00", [])];
+    expect(checkSignup(shifts, VOL, "new", `${DAY}T12:59:59.999Z`)).toEqual({ allowed: true });
+  });
+
+  it("reports cancelled before started", () => {
+    const shifts = [makeShift("new", "13:00", "15:00", [], { cancelled: true })];
+    expect(checkSignup(shifts, VOL, "new", `${DAY}T14:00:00.000Z`)).toEqual({
+      allowed: false,
+      reason: "shift-cancelled",
+    });
+  });
+
+  it("reports started before already-assigned or full", () => {
+    const shifts = [makeShift("new", "13:00", "15:00", [VOL], { maxStaff: 1 })];
+    expect(checkSignup(shifts, VOL, "new", `${DAY}T14:00:00.000Z`)).toEqual({
+      allowed: false,
+      reason: "shift-started",
+    });
   });
 });

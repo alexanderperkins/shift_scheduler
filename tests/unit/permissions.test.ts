@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canManageEvents, managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import {
+  canManageEvents,
+  canVolunteerIn,
+  managedOrgId,
+  volunteerOrgIds,
+  type CurrentUser,
+} from "@/lib/domain/permissions";
 
 function userWith(memberships: CurrentUser["memberships"]): CurrentUser {
   return { id: "u1", name: "Test User", memberships };
@@ -51,5 +57,39 @@ describe("managedOrgId", () => {
   it("returns null for a volunteer or a signed-out visitor", () => {
     expect(managedOrgId(userWith([{ orgId: "org-1", role: "VOLUNTEER" }]))).toBeNull();
     expect(managedOrgId(null)).toBeNull();
+  });
+});
+
+describe("canVolunteerIn", () => {
+  it("allows a volunteer of the org", () => {
+    expect(canVolunteerIn(userWith([{ orgId: "org-1", role: "VOLUNTEER" }]), "org-1")).toBe(true);
+  });
+
+  it.each(["ORGANIZER", "ORG_ADMIN"] as const)("denies an %s of the org", (role) => {
+    expect(canVolunteerIn(userWith([{ orgId: "org-1", role }]), "org-1")).toBe(false);
+  });
+
+  it("denies a volunteer of a different org", () => {
+    expect(canVolunteerIn(userWith([{ orgId: "org-2", role: "VOLUNTEER" }]), "org-1")).toBe(false);
+  });
+
+  it("denies a signed-out visitor", () => {
+    expect(canVolunteerIn(null, "org-1")).toBe(false);
+  });
+});
+
+describe("volunteerOrgIds", () => {
+  it("lists only the orgs where the user is a volunteer, in membership order", () => {
+    const user = userWith([
+      { orgId: "org-1", role: "VOLUNTEER" },
+      { orgId: "org-2", role: "ORGANIZER" },
+      { orgId: "org-3", role: "VOLUNTEER" },
+    ]);
+
+    expect(volunteerOrgIds(user)).toEqual(["org-1", "org-3"]);
+  });
+
+  it("returns an empty list for a signed-out visitor", () => {
+    expect(volunteerOrgIds(null)).toEqual([]);
   });
 });

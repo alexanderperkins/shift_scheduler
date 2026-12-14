@@ -4,6 +4,7 @@ import type { Shift } from "@/lib/domain/shift";
 export type SignupBlockReason =
   | "unknown-shift"
   | "shift-cancelled"
+  | "shift-started"
   | "already-assigned"
   | "shift-full"
   | "overlap";
@@ -40,7 +41,9 @@ export function checkSignup(
   shifts: readonly Shift[],
   volunteerId: string,
   shiftId: string,
+  now: string,
 ): SignupCheck {
+  void now; // Red step: the started-shift rule is not implemented yet.
   const target = shifts.find((shift) => shift.id === shiftId);
   if (!target) return { allowed: false, reason: "unknown-shift" };
   if (target.cancelled) return { allowed: false, reason: "shift-cancelled" };
