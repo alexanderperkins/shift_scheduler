@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { JSX } from "react";
 import { LocalTime } from "@/app/organizer/_components/local-time";
+import { VolunteersOnly } from "@/app/volunteer/_components/volunteers-only";
 import { SignupControl } from "@/app/volunteer/shifts/signup-control";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { volunteerOrgIds } from "@/lib/domain/permissions";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { MY_SHIFTS_PATH } from "@/lib/routes";
 import { volunteerShiftRows } from "@/lib/volunteer/volunteer-shift-rows";
 
 // Read on every request so spots left and the user's own signups are current.
@@ -14,17 +17,6 @@ export const metadata: Metadata = {
   title: "Volunteer shifts · Event Shift Scheduler",
 };
 
-function VolunteersOnly() {
-  return (
-    <div className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-      <h2 className="text-lg font-semibold">Only volunteers can sign up for shifts</h2>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        Sign in with a volunteer account of an organization to see its shifts.
-      </p>
-    </div>
-  );
-}
-
 const spots = (n: number) => (n === 1 ? "1 spot left" : `${n} spots left`);
 
 export default async function VolunteerShiftsPage(): Promise<JSX.Element> {
@@ -33,7 +25,12 @@ export default async function VolunteerShiftsPage(): Promise<JSX.Element> {
 
   let body: JSX.Element;
   if (!user || orgIds.length === 0) {
-    body = <VolunteersOnly />;
+    body = (
+      <VolunteersOnly
+        title="Only volunteers can sign up for shifts"
+        message="Sign in with a volunteer account of an organization to see its shifts."
+      />
+    );
   } else {
     const events = (
       await Promise.all(orgIds.map((orgId) => getEventRepository().listByOrg(orgId)))
@@ -93,7 +90,12 @@ export default async function VolunteerShiftsPage(): Promise<JSX.Element> {
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10">
-      <h1 className="mb-6 text-2xl font-semibold">Volunteer shifts</h1>
+      <div className="mb-6 flex items-baseline justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Volunteer shifts</h1>
+        <Link href={MY_SHIFTS_PATH} className="text-sm font-medium text-teal-700 hover:underline">
+          My shifts
+        </Link>
+      </div>
       {body}
     </main>
   );

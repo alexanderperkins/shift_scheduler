@@ -9,8 +9,8 @@ export function organizerEventPath(eventId: string): string {
   return `/organizer/events/${encodeURIComponent(eventId)}`;
 }
 
-/** The full list of the user's shifts. Points at /shifts until My Shifts (#22) lands. */
-export const MY_SHIFTS_PATH = "/shifts";
+/** The volunteer's own upcoming and past shifts (#22). */
+export const MY_SHIFTS_PATH = "/volunteer/my-shifts";
 
 /** Where a volunteer signs up for and withdraws from shifts (#14). */
 export const VOLUNTEER_SHIFTS_PATH = "/volunteer/shifts";
