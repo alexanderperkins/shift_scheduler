@@ -31,6 +31,7 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 
 ## Volunteer signup rules
 - Signup is blocked if the shift does not exist or is cancelled
+- Signup is blocked once the shift has started (at or after its start time)
 - Signup is blocked if the volunteer is already assigned to the shift
 - Signup is blocked if the shift is full (assigned is at least maxStaff)
 - Signup is blocked if the shift overlaps another non-cancelled shift the volunteer is assigned to, in any event

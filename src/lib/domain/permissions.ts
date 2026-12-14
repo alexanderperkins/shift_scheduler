@@ -23,12 +23,14 @@ export function managedOrgId(user: CurrentUser | null): string | null {
   return user?.memberships.find((m) => EVENT_MANAGER_ROLES.includes(m.role))?.orgId ?? null;
 }
 
+// #12 adds requireRole(orgId, roles), which may replace canVolunteerIn and canManageEvents.
+
 /** True when `user` has the VOLUNTEER role in `orgId`. Signed-out visitors (null) never do. */
 export function canVolunteerIn(user: CurrentUser | null, orgId: string): boolean {
-  throw new Error(`not implemented: canVolunteerIn(${user?.id}, ${orgId})`);
+  return user?.memberships.some((m) => m.orgId === orgId && m.role === "VOLUNTEER") ?? false;
 }
 
 /** The ids of the orgs where `user` is a volunteer, in membership order. */
 export function volunteerOrgIds(user: CurrentUser | null): string[] {
-  throw new Error(`not implemented: volunteerOrgIds(${user?.id})`);
+  return (user?.memberships ?? []).filter((m) => m.role === "VOLUNTEER").map((m) => m.orgId);
 }
