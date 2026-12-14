@@ -7,6 +7,7 @@ import { signOutAction } from "@/app/signin/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
 import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import { ROLE_LABELS } from "@/lib/format/role-label";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
 
 // The sidebar and role come from the current user and the database, so never prerender.
@@ -30,11 +31,8 @@ async function sidebarEvents(orgId: string): Promise<EventNavItem[]> {
 }
 
 function roleLabel(user: CurrentUser | null, orgId: string | null): string {
-  const role = user?.memberships.find((m) => m.orgId === orgId)?.role ?? user?.memberships[0]?.role;
-  if (role === "ORG_ADMIN") return "Org admin";
-  if (role === "ORGANIZER") return "Organizer";
-  if (role === "VOLUNTEER") return "Volunteer";
-  return "Signed out";
+  const role = user?.memberships.find((m) => m.orgId === orgId)?.role ?? user?.role;
+  return role ? ROLE_LABELS[role] : "Signed out";
 }
 
 /** The ops console shell: dark header and event sidebar beside a dense working area. */

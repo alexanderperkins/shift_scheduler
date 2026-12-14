@@ -3,19 +3,13 @@ import { signInAsDemoAction, signInWithGitHubAction } from "@/app/signin/actions
 import { isDemoLoginEnabled, isGitHubLoginEnabled } from "@/lib/auth/auth-env";
 import { DEMO_ACCOUNTS } from "@/lib/auth/demo-accounts";
 import { safeCallbackUrl } from "@/lib/auth/protected-paths";
-import type { Role } from "@/lib/domain/permissions";
+import { ROLE_LABELS } from "@/lib/format/role-label";
 
 // Which buttons show depends on runtime env vars, so never prerender.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Sign in · Event Shift Scheduler",
-};
-
-const ROLE_LABELS: Readonly<Record<Role, string>> = {
-  ORG_ADMIN: "Org admin",
-  ORGANIZER: "Organizer",
-  VOLUNTEER: "Volunteer",
 };
 
 type SignInPageProps = { searchParams: Promise<{ callbackUrl?: string | string[] }> };
