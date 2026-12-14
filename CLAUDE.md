@@ -11,7 +11,9 @@ Event Shift Scheduler: organizers create shifts with staffing limits, assign vol
 
 Status: HW4 and HW5 done; P3 in progress. Done: staffing status (`src/lib/domain/staffing-status.ts`), conflict detection (domain: `src/lib/domain/conflicts.ts`), service hours calculation (domain: `src/lib/domain/service-hours.ts`, with the `AttendanceRecord` type in `attendance.ts`),
 the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), shift and event repositories (in-memory with seed data, and Prisma) in `src/lib/repositories/`, the `/shifts` list page with double-booking warning badges, and the organizer editor at `/organizer` (issue #9): event and shift create/edit, cancel/restore, input validation in `src/lib/domain/shift-input.ts` and `event-input.ts`, and the role check in `src/lib/organizer/organizer-service.ts`, the organizer dashboard at `/organizer/dashboard` (issue #10): upcoming shifts with staffing status and double-booking flags, built by the pure `buildDashboard()` in `src/lib/domain/dashboard.ts` and loaded with a server-side role check by `src/lib/organizer/dashboard-service.ts`, and sign-in with Auth.js (issue #11, see the Auth bullet below), and the home page at `/` (issue #32): "Events I manage" and "My upcoming shifts" built by the pure `buildHomeSummary()` in `src/lib/domain/home-summary.ts` from the user's memberships, loaded by `src/lib/home/home-service.ts`. Paths shared with sibling issues (My Shifts #22, availability #13, create org #20) live in `src/lib/routes.ts`. Not started: `requireRole` (#12), an
-attendance repository and the hours UI, the signup repository method, Server Action, and UI, the volunteer view, and org admin.
+attendance repository and the hours UI, the signup repository method, Server Action, and UI, and the volunteer view.
+
+Org admin (issue #20): `/orgs/new` creates an org with the creator as ORG_ADMIN; `/orgs/[orgId]` lets its admins create invite links, change roles and remove members; `/orgs/[orgId]/join/[token]` accepts an invite. Rules (slug, invite checks, last-admin rule) are pure functions in `src/lib/domain/org-admin.ts`; `src/lib/orgs/org-service.ts` checks the admin role on the server and runs them; data goes through `OrgRepository` (`getOrgRepository()`). Invites are single-use, expire after 7 days, and store only a SHA-256 hash of the token (`src/lib/orgs/invite-token.ts`). Without a database, memberships live in the in-memory org repository and the user repository reads them from there.
 
 ## Context management
 
@@ -148,5 +150,6 @@ Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptan
 - **XSS:** Rely on React's escaping. Don't use `dangerouslySetInnerHTML` with user content.
 - **Input validation:** Check types, ranges (`0 ≤ minStaff ≤ maxStaff`, `end > start`), and ID ownership on the server.
 - **Secrets & config (A05):** Load secrets from environment variables, never commit them, and never expose them through `NEXT_PUBLIC_*`.
+- **Invite links:** tokens are 32 random bytes; only their SHA-256 hash is stored, a link works once (claimed with a conditional update in a transaction) and for 7 days, and a link for another org reveals nothing about the invite.
 - **Data exposure:** Return only the fields a role needs. Don't leak other volunteers' details to a volunteer.
 - **Dependencies (A06):** Run `npm audit` periodically and keep Next.js patched.
