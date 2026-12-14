@@ -1,22 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SiteNav } from "@/app/_components/site-nav";
 import { EventNav, type EventNavItem } from "@/app/organizer/_components/event-nav";
 import { NoAccess } from "@/app/organizer/_components/no-access";
-import { signOutAction } from "@/app/signin/actions";
-import { TopNav } from "@/app/organizer/_components/top-nav";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
-import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
-import { ROLE_LABELS } from "@/lib/format/role-label";
+import { managedOrgId } from "@/lib/domain/permissions";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
-import { HOME_PATH } from "@/lib/routes";
+import { ORGANIZER_DASHBOARD_PATH } from "@/lib/routes";
 
-// The sidebar and role come from the current user and the database, so never prerender.
+// The events list comes from the current user and the database, so never prerender.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Organizer · Event Shift Scheduler",
+  title: "Manage events · Event Shift Scheduler",
 };
 
 async function sidebarEvents(orgId: string): Promise<EventNavItem[]> {
@@ -32,55 +30,44 @@ async function sidebarEvents(orgId: string): Promise<EventNavItem[]> {
   }));
 }
 
-function roleLabel(user: CurrentUser | null, orgId: string | null): string {
-  const role = user?.memberships.find((m) => m.orgId === orgId)?.role ?? user?.role;
-  return role ? ROLE_LABELS[role] : "Signed out";
-}
-
-/** The ops console shell: dark header and event sidebar beside a dense working area. */
+/**
+ * The events console shell, in the home page's light style: the site nav on top, then the org's events
+ * in a card beside the working area. `home-theme` (globals.css) points the ops components' colors at the
+ * home palette.
+ */
 export default async function OrganizerLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
   const orgId = managedOrgId(user);
   const events = orgId ? await sidebarEvents(orgId) : [];
 
   return (
-    <div className="grid min-h-screen flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] bg-ops-bg font-sans text-sm text-ops-ink md:grid-cols-[240px_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
-      <header className="flex min-h-[52px] flex-wrap items-center gap-4 border-b border-side-line bg-side px-4 text-[#e6e9ec] md:col-span-2">
-        <Link
-          href={HOME_PATH}
-          className="flex items-center gap-2 text-[15px] font-semibold text-[#e6e9ec] hover:text-white"
-        >
-          <span aria-hidden="true" className="size-2.5 rounded-xs bg-alarm" />
-          Event Shift Scheduler
-        </Link>
-        <TopNav />
-        <span className="ml-auto flex items-center gap-2 text-[13px] text-side-text">
-          <span className="hidden sm:inline">{user?.name ?? "Not signed in"}</span>
-          <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
-            {roleLabel(user, orgId)}
-          </span>
-          <Link
-            href="/signin"
-            className="text-side-text underline-offset-2 hover:text-white hover:underline"
-          >
-            Switch role
-          </Link>
-          {user && (
-            <form action={signOutAction}>
-              <button type="submit" className="text-side-text hover:text-white hover:underline">
-                Sign out
-              </button>
-            </form>
-          )}
-        </span>
-      </header>
-      <aside className="border-side-line bg-side p-2 text-side-text md:border-r md:px-2.5 md:py-4">
-        <h2 className="mx-2 mb-2 hidden text-xs font-semibold text-side-muted md:block">Events</h2>
-        {orgId && <EventNav events={events} />}
-      </aside>
-      <main className="px-4 pt-5 pb-12 md:px-[max(16px,2.4vw)]">
-        {orgId ? children : <NoAccess />}
-      </main>
+    <div className="home-theme flex min-h-screen flex-1 flex-col bg-[#f6f6f3] font-sans text-sm text-[#1a1a1a]">
+      {user && <SiteNav userName={user.name} />}
+      <div className="mx-auto box-border w-full max-w-[1200px] px-6 pt-6 pb-14">
+        {orgId ? (
+          <>
+            <Link
+              href={ORGANIZER_DASHBOARD_PATH}
+              className="text-sm font-medium text-[#0f766e] hover:underline"
+            >
+              ← Dashboard
+            </Link>
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+              <aside className="self-start rounded-[14px] border border-[#e5e5e0] bg-white p-3">
+                <h2 className="mx-2 mt-1 mb-2 text-xs font-semibold tracking-wide text-[#5f5f58] uppercase">
+                  Events
+                </h2>
+                <EventNav events={events} />
+              </aside>
+              <main className="min-w-0">{children}</main>
+            </div>
+          </>
+        ) : (
+          <main>
+            <NoAccess />
+          </main>
+        )}
+      </div>
     </div>
   );
 }

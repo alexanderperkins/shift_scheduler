@@ -1,14 +1,14 @@
 import type { ShiftDisplayStatus } from "@/lib/domain/staffing-status";
 
 /** Shared class names for the ops console, so pages and forms look the same. */
-export const card = "rounded-lg border border-ops-line bg-ops-card p-4";
+export const card = "rounded-[14px] border border-ops-line bg-ops-card p-5";
 export const cardTitle = "m-0 text-[15px] font-semibold";
 export const input =
   "h-10 w-full rounded-md border border-ops-line bg-ops-field px-2.5 text-base text-ops-ink sm:text-sm aria-[invalid=true]:border-ops-err aria-[invalid=true]:shadow-[inset_3px_0_0_var(--ops-err)]";
 export const button =
   "inline-flex min-h-9 items-center justify-center rounded-md border border-ops-line bg-ops-card px-3 text-[13px] font-semibold text-ops-ink hover:border-ops-muted disabled:cursor-not-allowed disabled:opacity-40";
 export const primaryButton =
-  "inline-flex min-h-9 items-center justify-center rounded-md border border-ops-ink bg-ops-ink px-3 text-[13px] font-semibold text-ops-bg disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-9 items-center justify-center rounded-md border border-ops-primary bg-ops-primary px-3 text-[13px] font-semibold text-ops-primary-ink disabled:cursor-not-allowed disabled:opacity-40";
 const smallButtonBase =
   "inline-flex min-h-[30px] items-center justify-center rounded-md border border-ops-line bg-ops-card px-2.5 text-xs font-semibold hover:border-ops-muted";
 export const smallButton = `${smallButtonBase} text-ops-ink`;

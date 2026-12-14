@@ -38,17 +38,10 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   const activeCount = shifts.filter((s) => !s.cancelled).length;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-      <p className="m-0 -mb-2 text-xs text-ops-muted lg:col-span-2">Events / {event.name}</p>
-      <h1 className="m-0 text-[clamp(24px,3vw,30px)] leading-tight font-semibold lg:col-span-2">
-        {event.name}
-      </h1>
-      <div className="grid content-start gap-4">
-        <EventForm key={event.id} event={event} />
-        <ShiftForm eventId={event.id} shift={editing} suggestedStart={latestEnd} />
-        <RulesCard />
-      </div>
-      <section className={`${card} self-start`} aria-labelledby="h-shifts">
+    <div className="grid content-start gap-4">
+      <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
+      <h1 className="m-0 text-[30px] leading-tight font-bold tracking-tight">{event.name}</h1>
+      <section className={card} aria-labelledby="h-shifts">
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <h2 id="h-shifts" className={cardTitle}>
             Shifts
@@ -60,6 +53,11 @@ export default async function EventPage({ params, searchParams }: EventPageProps
         <StaffingStats summary={summarizeStaffing(shifts)} />
         <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
       </section>
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 md:grid-cols-2">
+        <ShiftForm eventId={event.id} shift={editing} suggestedStart={latestEnd} />
+        <EventForm key={event.id} event={event} />
+      </div>
+      <RulesCard />
     </div>
   );
 }
