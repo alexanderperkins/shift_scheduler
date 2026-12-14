@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type EventCategory } from "../src/generated/prisma/client";
+import { seedAvailability } from "../src/lib/repositories/seed-availability";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
 import { seedUsers } from "../src/lib/repositories/seed-users";
 
@@ -87,8 +88,14 @@ async function main(): Promise<void> {
     });
   }
 
+  for (const { id, volunteerId, start, end } of seedAvailability) {
+    const data = { userId: volunteerId, start: new Date(start), end: new Date(end) };
+    await prisma.availability.upsert({ where: { id }, update: data, create: { id, ...data } });
+  }
+
   console.log(
-    `Seeded 1 org, ${users.length} users, ${events.length} events, ${seedShifts.length} shifts.`,
+    `Seeded 1 org, ${users.length} users, ${events.length} events, ${seedShifts.length} shifts, ` +
+      `${seedAvailability.length} availability windows.`,
   );
 }
 

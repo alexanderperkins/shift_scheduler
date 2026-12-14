@@ -19,3 +19,18 @@ export function parseWholeNumber(value: unknown, label: string): Parsed<number> 
   if (!Number.isInteger(n)) return { error: `${label} must be a whole number.` };
   return { value: n };
 }
+
+/**
+ * ISO 8601 date-time with an explicit UTC offset. A time without one ("2026-12-19T09:00")
+ * names a different instant in every time zone, so the boundary must add the offset.
+ */
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** Parses a required date-time to epoch milliseconds. */
+export function parseInstant(value: unknown, label: string): Parsed<number> {
+  if (isBlank(value)) return { error: `${label} is required.` };
+  const text = typeof value === "string" ? value.trim() : "";
+  const ms = ISO_WITH_OFFSET.test(text) ? Date.parse(text) : NaN;
+  if (Number.isNaN(ms)) return { error: `${label} must be a valid date and time.` };
+  return { value: ms };
+}

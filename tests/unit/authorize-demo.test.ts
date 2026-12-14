@@ -22,6 +22,7 @@ function spyOn(users: UserRepository): UserRepository & { lookups: string[] } {
       lookups.push(id);
       return users.findCurrentUser(id);
     },
+    listVolunteerIds: (orgId) => users.listVolunteerIds(orgId),
   };
 }
 
