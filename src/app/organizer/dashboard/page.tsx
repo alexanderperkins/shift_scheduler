@@ -6,11 +6,7 @@ import { DashboardView } from "@/app/organizer/_components/dashboard-view";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loadDashboard } from "@/lib/organizer/dashboard-service";
 import { getEventRepository, getOrgRepository, getShiftRepository } from "@/lib/repositories";
-import {
-  ORGANIZER_DASHBOARD_PATH,
-  organizerDashboardPath,
-  organizerEventsPath,
-} from "@/lib/routes";
+import { ORGANIZER_DASHBOARD_PATH, organizerEventsPath } from "@/lib/routes";
 
 // Read on every request so staffing changes and the clock are always current.
 export const dynamic = "force-dynamic";
@@ -36,17 +32,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     { user, events: getEventRepository(), shifts: getShiftRepository(), now: () => new Date() },
     { includePast, orgId: query.org },
   );
-  const orgs =
+  const orgName =
     result.status === "ok"
-      ? await Promise.all(
-          result.managedOrgIds.map(async (id) => ({
-            id,
-            name: (await getOrgRepository().get(id))?.name ?? id,
-          })),
-        )
-      : [];
-  const current = result.status === "ok" ? orgs.find((o) => o.id === result.orgId) : undefined;
-  const others = orgs.filter((o) => o.id !== current?.id);
+      ? ((await getOrgRepository().get(result.orgId))?.name ?? result.orgId)
+      : undefined;
 
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-[#f6f6f3] font-sans text-[#1a1a1a]">
@@ -57,23 +46,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="m-0 text-[30px] font-bold tracking-tight">Dashboard</h1>
-                {current && <p className="m-0 mt-1 text-[15px] text-[#5f5f58]">{current.name}</p>}
-                {others.length > 0 && (
-                  <nav aria-label="Other organizations" className="mt-1 text-sm text-[#5f5f58]">
-                    {"Switch to "}
-                    {others.map((org, i) => (
-                      <span key={org.id}>
-                        {i > 0 && " · "}
-                        <Link
-                          href={organizerDashboardPath(org.id)}
-                          className="font-medium text-[#0f766e] hover:underline"
-                        >
-                          {org.name}
-                        </Link>
-                      </span>
-                    ))}
-                  </nav>
-                )}
+                {orgName && <p className="m-0 mt-1 text-[15px] text-[#5f5f58]">{orgName}</p>}
               </div>
               <Link
                 href={organizerEventsPath(result.orgId)}
