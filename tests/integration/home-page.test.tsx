@@ -9,3 +9,11 @@ describe("home page", () => {
     expect(html).toMatch(/<a[^>]*href="\/shifts"[^>]*>View shifts<\/a>/);
   });
 });
+
+describe("home page volunteer link", () => {
+  it("links volunteers to the shifts they can sign up for", () => {
+    const html = renderToStaticMarkup(<Home />);
+
+    expect(html).toMatch(/<a[^>]*href="\/volunteer\/shifts"[^>]*>Volunteer shifts<\/a>/);
+  });
+});
