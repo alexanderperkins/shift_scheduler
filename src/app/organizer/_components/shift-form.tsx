@@ -187,11 +187,9 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
           <span role="status" className="mr-auto text-xs text-ops-muted">
             {message?.kind === "ok" ? message.text : ""}
           </span>
-          {shift && (
-            <Link href={`/organizer/events/${eventId}`} scroll={false} className={button}>
-              Close
-            </Link>
-          )}
+          <Link href={`/organizer/events/${eventId}`} scroll={false} className={button}>
+            Close
+          </Link>
           <button type="submit" className={primaryButton} disabled={pending}>
             {pending ? "Saving…" : shift ? "Save shift" : "Add shift"}
           </button>
