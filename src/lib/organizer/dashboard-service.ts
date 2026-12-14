@@ -1,5 +1,5 @@
 import { buildDashboard, type Dashboard } from "@/lib/domain/dashboard";
-import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import { managedOrgIds, pickManagedOrgId, type CurrentUser } from "@/lib/domain/permissions";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
@@ -12,17 +12,31 @@ export type DashboardDeps = {
 };
 
 export type DashboardResult =
-  { readonly status: "ok"; readonly dashboard: Dashboard } | { readonly status: "forbidden" };
+  | {
+      readonly status: "ok";
+      readonly dashboard: Dashboard;
+      /** The org shown. */
+      readonly orgId: string;
+      /** Every org the user manages, so the page can switch between them. */
+      readonly managedOrgIds: readonly string[];
+    }
+  | { readonly status: "forbidden" };
 
-/** Loads the dashboard for the org the user organizes. Anyone who organizes no org gets "forbidden". */
+/**
+ * Loads the dashboard for one org the user organizes: `orgId` from the URL (untrusted), or their
+ * first managed org when it is missing. An org they don't manage, or none at all, is "forbidden".
+ */
 export async function loadDashboard(
   deps: DashboardDeps,
-  { includePast = false }: { readonly includePast?: boolean } = {},
+  {
+    includePast = false,
+    orgId: requested,
+  }: { readonly includePast?: boolean; readonly orgId?: unknown } = {},
 ): Promise<DashboardResult> {
-  const orgId = managedOrgId(deps.user);
+  const orgId = pickManagedOrgId(deps.user, requested);
   if (orgId === null) return { status: "forbidden" };
   // All shifts, not just this org's, so a volunteer double-booked across orgs is still flagged.
   const [events, shifts] = await Promise.all([deps.events.listByOrg(orgId), deps.shifts.listAll()]);
   const dashboard = buildDashboard({ events, shifts, now: deps.now().toISOString(), includePast });
-  return { status: "ok", dashboard };
+  return { status: "ok", dashboard, orgId, managedOrgIds: managedOrgIds(deps.user) };
 }
