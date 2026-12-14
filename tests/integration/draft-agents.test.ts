@@ -130,7 +130,7 @@ describe("Claude draft agent", () => {
         minStaff: 1,
         maxStaff: 2,
         assignedCount: 0,
-        openSpots: 1,
+        openSpots: 2,
       },
     ]);
     expect(results.t2?.body).toEqual([
@@ -193,7 +193,7 @@ describe("Claude draft agent", () => {
   it("fails when the model ends without submitting a draft", async () => {
     const { create } = scripted([reply([], undefined, "end_turn")]);
 
-    await expect(createClaudeDraftAgent(create).draft(INPUT)).rejects.toThrow(/no draft/i);
+    await expect(createClaudeDraftAgent(create).draft(INPUT)).rejects.toThrow(/without a draft/);
   });
 
   it("gives up after too many turns", async () => {
