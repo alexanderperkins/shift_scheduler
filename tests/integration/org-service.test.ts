@@ -8,7 +8,6 @@ import {
   changeMemberRole,
   createInvite,
   createOrg,
-  loadOrgAdmin,
   loadOrgPage,
   previewInvite,
   redeemInvite,
@@ -251,34 +250,6 @@ describe("previewInvite", () => {
   });
 });
 
-describe("loadOrgAdmin", () => {
-  it("gives an org admin the org, its members and its open invites", async () => {
-    await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
-
-    const result = await loadOrgAdmin(as("u-admin"), "org-a");
-
-    expect(result.status).toBe("ok");
-    if (result.status !== "ok") return;
-    expect(result.org).toEqual({ id: "org-a", name: "Org A", slug: "org-a" });
-    expect(result.members.map((m) => m.userId)).toEqual(["u-admin", "u-org", "u-vol"]);
-    expect(result.invites).toEqual([
-      expect.objectContaining({ role: "VOLUNTEER", expiresAt: "2026-12-21T12:00:00.000Z" }),
-    ]);
-  });
-
-  it("refuses anyone who is not an admin of that org", async () => {
-    expect(await loadOrgAdmin(as("u-org"), "org-a")).toEqual({ status: "forbidden" });
-    expect(await loadOrgAdmin(as("u-other-admin"), "org-a")).toEqual({ status: "forbidden" });
-    expect(await loadOrgAdmin(as(null), "org-a")).toEqual({ status: "forbidden" });
-  });
-
-  it("reports an org the admin's membership points at but that no longer exists", async () => {
-    const deps = as("u-admin");
-    const gone: OrgDeps = { ...deps, orgs: { ...repo, get: async () => null } as OrgRepository };
-    expect(await loadOrgAdmin(gone, "org-a")).toEqual({ status: "not-found" });
-  });
-});
-
 describe("changeMemberRole", () => {
   it("lets an admin promote a volunteer to organizer and demote an organizer", async () => {
     expect(await changeMemberRole(as("u-admin"), "org-a", "u-vol", "ORGANIZER")).toEqual({
@@ -412,5 +383,13 @@ describe("loadOrgPage", () => {
     expect(await loadOrgPage(pageDeps("u-other-admin"), "org-a")).toEqual({ status: "forbidden" });
     expect(await loadOrgPage(pageDeps(null), "org-a")).toEqual({ status: "forbidden" });
     expect(await loadOrgPage(pageDeps("u-admin"), 42)).toEqual({ status: "forbidden" });
+  });
+
+  it("reports an org the member's membership points at but that no longer exists", async () => {
+    const gone = {
+      ...pageDeps("u-vol"),
+      orgs: { ...repo, get: async () => null } as OrgRepository,
+    };
+    expect(await loadOrgPage(gone, "org-a")).toEqual({ status: "not-found" });
   });
 });

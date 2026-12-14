@@ -9,11 +9,15 @@ import {
   type InviteCheck,
   type InviteRecord,
   type OrgInputRaw,
+  type OrgEventSummary,
   type OrgMember,
+  summarizeOrgEvents,
 } from "@/lib/domain/org-admin";
 import type { CurrentUser, Role } from "@/lib/domain/permissions";
 import { INVITE_TOKEN_MAX_LENGTH, hashInviteToken } from "@/lib/orgs/invite-token";
+import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { OrgRepository, OrgSummary } from "@/lib/repositories/org-repository";
+import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
 /** Everything the org admin flows need, injected so tests can pass an in-memory repository, a clock and tokens. */
 export type OrgDeps = {
@@ -173,19 +177,6 @@ export async function redeemInvite(
   return { status: "joined", orgId: invite.orgId, role: invite.role };
 }
 
-/** The org admin page: the org, its members and its open invites. Admins of that org only. */
-export async function loadOrgAdmin(deps: OrgDeps, orgId: unknown): Promise<OrgAdminView> {
-  const id = adminOrgId(deps, orgId);
-  if (id === null) return FORBIDDEN;
-  const org = await deps.orgs.get(id);
-  if (!org) return NOT_FOUND;
-  const [members, invites] = await Promise.all([
-    deps.orgs.listMembers(id),
-    deps.orgs.listOpenInvites(id, deps.now()),
-  ]);
-  return { status: "ok", org, members, invites };
-}
-
 /** Checks the admin, the member and the last-admin rule, then applies the change. */
 async function changeMember(
   deps: OrgDeps,
@@ -224,4 +215,57 @@ export async function removeMember(
   userId: unknown,
 ): Promise<MemberChangeResult> {
   return changeMember(deps, orgId, userId, null, (o, u) => deps.orgs.removeMember(o, u));
+}
+
+/** The org page also reads the org's events and the shifts, to show each event's next shift. */
+export type OrgPageDeps = OrgDeps & {
+  readonly events: Pick<EventRepository, "listByOrg">;
+  readonly shifts: Pick<ShiftRepository, "listAll">;
+};
+
+export type OrgPage =
+  | {
+      readonly status: "ok";
+      readonly org: OrgSummary;
+      /** The signed-in user's role in this org. */
+      readonly role: Role;
+      readonly events: readonly OrgEventSummary[];
+      /** Names and roles only: no emails or other details. */
+      readonly members: readonly OrgMember[];
+      /** Open invites; empty unless the user is an org admin. */
+      readonly invites: readonly InviteRecord[];
+      readonly canManageMembers: boolean;
+      readonly canManageEvents: boolean;
+    }
+  | Forbidden
+  | NotFound;
+
+/**
+ * The org page: any member sees the org's events and members. Only org admins get the open invites
+ * and may manage members; organizers and admins may manage events. Non-members get nothing.
+ */
+export async function loadOrgPage(deps: OrgPageDeps, orgId: unknown): Promise<OrgPage> {
+  if (typeof orgId !== "string") return FORBIDDEN;
+  const role = deps.user?.memberships.find((m) => m.orgId === orgId)?.role;
+  if (!role) return FORBIDDEN;
+  const org = await deps.orgs.get(orgId);
+  if (!org) return NOT_FOUND;
+  const isAdmin = role === "ORG_ADMIN";
+  const now = deps.now();
+  const [events, shifts, members, invites] = await Promise.all([
+    deps.events.listByOrg(orgId),
+    deps.shifts.listAll(),
+    deps.orgs.listMembers(orgId),
+    isAdmin ? deps.orgs.listOpenInvites(orgId, now) : Promise.resolve([]),
+  ]);
+  return {
+    status: "ok",
+    org,
+    role,
+    events: summarizeOrgEvents(events, shifts, now),
+    members,
+    invites,
+    canManageMembers: isAdmin,
+    canManageEvents: role === "ORG_ADMIN" || role === "ORGANIZER",
+  };
 }

@@ -126,3 +126,46 @@ export function sortMembers(members: readonly OrgMember[]): OrgMember[] {
       a.userId.localeCompare(b.userId),
   );
 }
+
+/** An event as the org page lists it: when its next shift starts, and how many shifts are still ahead. */
+export type OrgEventSummary = {
+  readonly id: string;
+  readonly name: string;
+  /** Start of the next non-cancelled shift that hasn't ended, or null when none is left. */
+  readonly nextStart: string | null;
+  readonly upcomingShiftCount: number;
+};
+
+/**
+ * The org's events for its org page: events with shifts ahead first, soonest first, then the rest by
+ * name. Cancelled shifts and shifts that ended at or before `now` don't count.
+ */
+export function summarizeOrgEvents(
+  events: readonly { readonly id: string; readonly name: string }[],
+  shifts: readonly {
+    readonly eventId: string;
+    readonly start: string;
+    readonly end: string;
+    readonly cancelled: boolean;
+  }[],
+  now: Date,
+): OrgEventSummary[] {
+  const nowMs = now.getTime();
+  const upcoming = shifts.filter((s) => !s.cancelled && Date.parse(s.end) > nowMs);
+  return events
+    .map((event) => {
+      const own = upcoming.filter((s) => s.eventId === event.id);
+      const next = own.reduce<string | null>(
+        (min, s) => (min === null || Date.parse(s.start) < Date.parse(min) ? s.start : min),
+        null,
+      );
+      return { id: event.id, name: event.name, nextStart: next, upcomingShiftCount: own.length };
+    })
+    .sort((a, b) => {
+      if (a.nextStart && b.nextStart) {
+        return Date.parse(a.nextStart) - Date.parse(b.nextStart) || a.name.localeCompare(b.name);
+      }
+      if (a.nextStart || b.nextStart) return a.nextStart ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+}

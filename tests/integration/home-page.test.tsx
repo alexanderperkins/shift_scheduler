@@ -32,6 +32,7 @@ afterEach(() => {
 });
 
 const EMPTY: HomeSummary = {
+  orgs: [],
   managedOrgs: null,
   upcomingShifts: null,
   showAvailabilityPrompt: false,

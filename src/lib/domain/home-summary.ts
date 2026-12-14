@@ -2,6 +2,7 @@ import { byStartThenId, findConflicts, type Conflict } from "@/lib/domain/confli
 import type { OrgEvent } from "@/lib/domain/event";
 import type { CurrentUser, Membership, Role } from "@/lib/domain/permissions";
 import type { Shift } from "@/lib/domain/shift";
+import { sortMembers } from "@/lib/domain/org-admin";
 import { staffingStatus } from "@/lib/domain/staffing-status";
 
 export type HomeSummaryInput = {
@@ -16,7 +17,12 @@ export type HomeSummaryInput = {
   readonly hasAvailability: boolean | null;
   /** How many of the user's upcoming shifts to show. Default 3. */
   readonly upcomingLimit?: number;
+  /** Display names of the user's orgs, by org id. An org without one is shown by its id. */
+  readonly orgNames?: Readonly<Record<string, string>>;
 };
+
+/** One org the user belongs to, for the "My organizations" list. */
+export type HomeOrg = { readonly orgId: string; readonly name: string; readonly role: Role };
 
 export type ManagedEventSummary = {
   readonly id: string;
@@ -45,6 +51,8 @@ export type UpcomingShift = {
 };
 
 export type HomeSummary = {
+  /** Every org the user belongs to: admins first, then organizers, then volunteers, each by name. */
+  readonly orgs: readonly HomeOrg[];
   /** null when the user manages no org, so the section is hidden. */
   readonly managedOrgs: readonly ManagedOrgSummary[] | null;
   /** null when the user volunteers in no org, so the section is hidden. */
@@ -146,6 +154,7 @@ export function buildHomeSummary({
   now,
   hasAvailability,
   upcomingLimit = 3,
+  orgNames = {},
 }: HomeSummaryInput): HomeSummary {
   const nowMs = Date.parse(now);
   const upcoming = shifts
@@ -164,7 +173,16 @@ export function buildHomeSummary({
     );
   }
 
+  const orgs = sortMembers(
+    user.memberships.map((m) => ({
+      userId: m.orgId,
+      name: orgNames[m.orgId] ?? m.orgId,
+      role: m.role,
+    })),
+  ).map(({ userId, name, role }) => ({ orgId: userId, name, role }));
+
   return {
+    orgs,
     managedOrgs,
     upcomingShifts: volunteers ? ownUpcomingShifts(user, events, upcoming, upcomingLimit) : null,
     showAvailabilityPrompt: volunteers && hasAvailability === false,

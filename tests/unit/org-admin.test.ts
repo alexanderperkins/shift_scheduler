@@ -10,6 +10,7 @@ import {
   validateOrgInput,
   type InviteRecord,
   type OrgMember,
+  summarizeOrgEvents,
 } from "@/lib/domain/org-admin";
 
 const now = new Date("2026-12-14T12:00:00.000Z");
@@ -205,5 +206,67 @@ describe("isOrgAdmin", () => {
 
   it("is false for a signed-out visitor", () => {
     expect(isOrgAdmin(null, "org-a")).toBe(false);
+  });
+});
+
+describe("summarizeOrgEvents", () => {
+  const now = new Date("2026-12-14T12:00:00.000Z");
+  const shift = (eventId: string, start: string, end: string, cancelled = false) => ({
+    eventId,
+    start,
+    end,
+    cancelled,
+  });
+
+  it("orders events by their next shift, soonest first, with no-upcoming events last by name", () => {
+    const events = [
+      { id: "b", name: "Bake Sale" },
+      { id: "z", name: "Zoo Day" },
+      { id: "a", name: "Art Walk" },
+      { id: "c", name: "Cleanup" },
+    ];
+    const shifts = [
+      shift("z", "2026-12-15T09:00:00.000Z", "2026-12-15T10:00:00.000Z"),
+      shift("c", "2026-12-20T09:00:00.000Z", "2026-12-20T10:00:00.000Z"),
+      shift("c", "2026-12-16T09:00:00.000Z", "2026-12-16T10:00:00.000Z"),
+    ];
+
+    const result = summarizeOrgEvents(events, shifts, now);
+
+    expect(result).toEqual([
+      { id: "z", name: "Zoo Day", nextStart: "2026-12-15T09:00:00.000Z", upcomingShiftCount: 1 },
+      { id: "c", name: "Cleanup", nextStart: "2026-12-16T09:00:00.000Z", upcomingShiftCount: 2 },
+      { id: "a", name: "Art Walk", nextStart: null, upcomingShiftCount: 0 },
+      { id: "b", name: "Bake Sale", nextStart: null, upcomingShiftCount: 0 },
+    ]);
+  });
+
+  it("ignores cancelled shifts and shifts that ended, but counts one still running", () => {
+    const shifts = [
+      shift("e", "2026-12-14T08:00:00.000Z", "2026-12-14T12:00:00.000Z"),
+      shift("e", "2026-12-15T08:00:00.000Z", "2026-12-15T09:00:00.000Z", true),
+      shift("e", "2026-12-14T11:00:00.000Z", "2026-12-14T13:00:00.000Z"),
+    ];
+
+    expect(summarizeOrgEvents([{ id: "e", name: "E" }], shifts, now)).toEqual([
+      { id: "e", name: "E", nextStart: "2026-12-14T11:00:00.000Z", upcomingShiftCount: 1 },
+    ]);
+  });
+
+  it("breaks a tie on the next start by name", () => {
+    const at = "2026-12-15T09:00:00.000Z";
+    const shifts = [
+      shift("2", at, "2026-12-15T10:00:00.000Z"),
+      shift("1", at, "2026-12-15T10:00:00.000Z"),
+    ];
+    const names = summarizeOrgEvents(
+      [
+        { id: "2", name: "Beta" },
+        { id: "1", name: "Alpha" },
+      ],
+      shifts,
+      now,
+    ).map((e) => e.name);
+    expect(names).toEqual(["Alpha", "Beta"]);
   });
 });

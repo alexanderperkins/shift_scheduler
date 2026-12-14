@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { LocalTime } from "@/app/organizer/_components/local-time";
-import type { HomeSummary, ManagedOrgSummary, UpcomingShift } from "@/lib/domain/home-summary";
+import type {
+  HomeOrg,
+  HomeSummary,
+  ManagedOrgSummary,
+  UpcomingShift,
+} from "@/lib/domain/home-summary";
 import type { FormatOptions } from "@/lib/format/shift-time";
 import { ROLE_LABELS } from "@/lib/format/role-label";
 import {
   AVAILABILITY_PATH,
   CREATE_ORG_PATH,
   MY_SHIFTS_PATH,
-  ORGANIZER_DASHBOARD_PATH,
   orgAdminPath,
   organizerEventPath,
 } from "@/lib/routes";
@@ -29,7 +33,42 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** One of the user's orgs. Organizers and admins also see its upcoming events and staffing alerts. */
 function OrgCard({
+  org,
+  managed,
+  formatOptions,
+}: {
+  org: HomeOrg;
+  managed: ManagedOrgSummary | undefined;
+  formatOptions?: FormatOptions;
+}) {
+  return (
+    <article className={`${card} overflow-hidden`}>
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${managed ? "border-b border-[#efefea]" : ""}`}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <Link
+            href={orgAdminPath(org.orgId)}
+            className="text-[17px] font-semibold text-[#1a1a1a] hover:underline"
+          >
+            {org.name}
+          </Link>
+          <span className="rounded-full bg-[#e6f2f0] px-2 py-0.5 text-xs font-semibold text-[#0f5f58]">
+            {ROLE_LABELS[org.role]}
+          </span>
+        </div>
+        <Link href={orgAdminPath(org.orgId)} className={secondaryButton}>
+          Open
+        </Link>
+      </div>
+      {managed && <ManagedDetails org={managed} formatOptions={formatOptions} />}
+    </article>
+  );
+}
+
+function ManagedDetails({
   org,
   formatOptions,
 }: {
@@ -37,23 +76,7 @@ function OrgCard({
   formatOptions?: FormatOptions;
 }) {
   return (
-    <article className={`${card} overflow-hidden`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efefea] px-5 py-4">
-        <span className="rounded-full bg-[#e6f2f0] px-2 py-0.5 text-xs font-semibold text-[#0f5f58]">
-          {ROLE_LABELS[org.role]}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {org.role === "ORG_ADMIN" && (
-            <Link href={orgAdminPath(org.orgId)} className={secondaryButton}>
-              Manage members
-            </Link>
-          )}
-          <Link href={ORGANIZER_DASHBOARD_PATH} className={primaryButton}>
-            Open dashboard
-          </Link>
-        </div>
-      </div>
-
+    <>
       {(org.understaffedCount > 0 || org.conflictCount > 0) && (
         <div className="flex flex-col gap-2.5 px-5 pt-4">
           {org.understaffedCount > 0 && (
@@ -110,7 +133,7 @@ function OrgCard({
           ))}
         </ul>
       )}
-    </article>
+    </>
   );
 }
 
@@ -141,7 +164,7 @@ function ShiftRow({
   );
 }
 
-/** The home page body: one section per kind of membership, or an empty state. */
+/** The home page body: the user's orgs, then their upcoming shifts, or an empty state. */
 export function HomeView({ summary, formatOptions }: HomeViewProps) {
   if (summary.isEmpty) {
     return (
@@ -158,26 +181,28 @@ export function HomeView({ summary, formatOptions }: HomeViewProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      {summary.managedOrgs && (
-        <section
-          aria-labelledby="manage-heading"
-          className="flex min-w-0 flex-[3_1_520px] flex-col gap-4"
-        >
-          <h2 id="manage-heading" className={sectionHeading}>
-            Events I manage
+    <div className="flex flex-col gap-8">
+      <section aria-labelledby="orgs-heading" className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="orgs-heading" className={sectionHeading}>
+            My organizations
           </h2>
-          {summary.managedOrgs.map((org) => (
-            <OrgCard key={org.orgId} org={org} formatOptions={formatOptions} />
-          ))}
-        </section>
-      )}
+          <Link href={CREATE_ORG_PATH} className="text-sm font-medium text-[#0f766e]">
+            Create organization
+          </Link>
+        </div>
+        {summary.orgs.map((org) => (
+          <OrgCard
+            key={org.orgId}
+            org={org}
+            managed={summary.managedOrgs?.find((m) => m.orgId === org.orgId)}
+            formatOptions={formatOptions}
+          />
+        ))}
+      </section>
 
       {summary.upcomingShifts && (
-        <section
-          aria-labelledby="shifts-heading"
-          className="flex min-w-0 flex-[2_1_360px] flex-col gap-4"
-        >
+        <section aria-labelledby="shifts-heading" className="flex min-w-0 flex-col gap-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="shifts-heading" className={sectionHeading}>
               My upcoming shifts

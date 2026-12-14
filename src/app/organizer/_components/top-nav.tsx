@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ORGANIZER_MEMBERS_PATH } from "@/lib/routes";
 
 type Tab = { href: string; label: string; matches: (pathname: string) => boolean };
 
@@ -19,22 +18,12 @@ const TABS: readonly Tab[] = [
   },
 ];
 
-const MEMBERS_TAB: Tab = {
-  href: ORGANIZER_MEMBERS_PATH,
-  label: "Members",
-  matches: (p) => p === ORGANIZER_MEMBERS_PATH,
-};
-
-/**
- * The header's section tabs. The current section gets the alarm underline. `showMembers` only hides
- * the tab: the Members page checks the org admin role on the server.
- */
-export function TopNav({ showMembers = false }: { showMembers?: boolean }) {
+/** The header's section tabs. The current section gets the alarm underline. */
+export function TopNav() {
   const pathname = usePathname();
-  const tabs = showMembers ? [...TABS, MEMBERS_TAB] : TABS;
   return (
     <nav aria-label="Sections" className="flex gap-4">
-      {tabs.map(({ href, label, matches }) => {
+      {TABS.map(({ href, label, matches }) => {
         const active = matches(pathname);
         return (
           <Link

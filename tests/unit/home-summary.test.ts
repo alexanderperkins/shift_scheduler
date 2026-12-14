@@ -276,6 +276,7 @@ describe("buildHomeSummary", () => {
       const summary = buildHomeSummary(input({ user: user([]), hasAvailability: false }));
 
       expect(summary).toEqual({
+        orgs: [],
         managedOrgs: null,
         upcomingShifts: null,
         showAvailabilityPrompt: false,
