@@ -1,9 +1,100 @@
 import { describe, expect, it } from "vitest";
-import { canManageEvents, managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import {
+  canManageEvents,
+  managedOrgId,
+  toCurrentUser,
+  type CurrentUser,
+  type UserRecord,
+} from "@/lib/domain/permissions";
 
 function userWith(memberships: CurrentUser["memberships"]): CurrentUser {
-  return { id: "u1", name: "Test User", memberships };
+  const [first] = memberships;
+  return { id: "u1", name: "Test User", memberships, orgId: first?.orgId ?? null, role: first?.role ?? null };
 }
+
+describe("toCurrentUser", () => {
+  it("takes the org and role from the user's only membership", () => {
+    const record: UserRecord = {
+      id: "u1",
+      name: "Test User",
+      memberships: [{ orgId: "org-1", role: "ORGANIZER" }],
+    };
+
+    expect(toCurrentUser(record)).toEqual({
+      id: "u1",
+      name: "Test User",
+      memberships: [{ orgId: "org-1", role: "ORGANIZER" }],
+      orgId: "org-1",
+      role: "ORGANIZER",
+    });
+  });
+
+  it("prefers org admin over organizer over volunteer", () => {
+    const user = toCurrentUser({
+      id: "u1",
+      name: "Test User",
+      memberships: [
+        { orgId: "org-a", role: "VOLUNTEER" },
+        { orgId: "org-b", role: "ORGANIZER" },
+        { orgId: "org-c", role: "ORG_ADMIN" },
+      ],
+    });
+    const noAdmin = toCurrentUser({
+      id: "u1",
+      name: "Test User",
+      memberships: [
+        { orgId: "org-a", role: "VOLUNTEER" },
+        { orgId: "org-b", role: "ORGANIZER" },
+      ],
+    });
+
+    expect([user.orgId, user.role]).toEqual(["org-c", "ORG_ADMIN"]);
+    expect([noAdmin.orgId, noAdmin.role]).toEqual(["org-b", "ORGANIZER"]);
+  });
+
+  it("breaks a tie between equal roles by org id", () => {
+    const user = toCurrentUser({
+      id: "u1",
+      name: "Test User",
+      memberships: [
+        { orgId: "org-b", role: "ORGANIZER" },
+        { orgId: "org-a", role: "ORGANIZER" },
+      ],
+    });
+
+    expect(user.orgId).toBe("org-a");
+  });
+
+  it("sets the org and role to null for a user with no memberships", () => {
+    expect(toCurrentUser({ id: "u1", name: "Test User", memberships: [] })).toEqual({
+      id: "u1",
+      name: "Test User",
+      memberships: [],
+      orgId: null,
+      role: null,
+    });
+  });
+
+  it("uses a placeholder name for a user without one", () => {
+    expect(toCurrentUser({ id: "u1", name: null, memberships: [] }).name).toBe("Unnamed user");
+  });
+
+  it("does not mutate its input", () => {
+    const record: UserRecord = Object.freeze({
+      id: "u1",
+      name: "Test User",
+      memberships: Object.freeze([
+        Object.freeze({ orgId: "org-b", role: "VOLUNTEER" as const }),
+        Object.freeze({ orgId: "org-a", role: "ORG_ADMIN" as const }),
+      ]),
+    });
+    const snapshot = structuredClone(record);
+
+    toCurrentUser(record);
+
+    expect(record).toEqual(snapshot);
+  });
+});
 
 describe("canManageEvents", () => {
   it("allows an organizer of the org", () => {

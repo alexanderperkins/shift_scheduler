@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath }));
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
 
 const { saveEventAction, saveShiftAction, setShiftCancelledAction } = await import(
   "@/app/organizer/actions"
@@ -18,6 +20,7 @@ const validShift = {
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
   revalidatePath.mockClear();
+  getSessionUserId.mockResolvedValue("user-organizer");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -76,7 +79,7 @@ describe("organizer Server Actions", () => {
   });
 
   it("forbids a volunteer on the server, whatever the UI shows", async () => {
-    vi.stubEnv("DEMO_USER_ROLE", "VOLUNTEER");
+    getSessionUserId.mockResolvedValue("vol-ana");
     const before = await getShiftRepository().get("shift-tickets");
 
     expect(await saveShiftAction("spring-fair", "shift-tickets", validShift)).toEqual({

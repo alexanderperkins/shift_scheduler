@@ -7,16 +7,22 @@ const DEMO_USERS: Readonly<Record<Role, CurrentUser>> = {
     id: "user-organizer",
     name: "Olivia Organizer",
     memberships: [{ orgId: DEMO_ORG_ID, role: "ORGANIZER" }],
+    orgId: DEMO_ORG_ID,
+    role: "ORGANIZER",
   },
   ORG_ADMIN: {
     id: "user-admin",
     name: "Avery Admin",
     memberships: [{ orgId: DEMO_ORG_ID, role: "ORG_ADMIN" }],
+    orgId: DEMO_ORG_ID,
+    role: "ORG_ADMIN",
   },
   VOLUNTEER: {
     id: "vol-ana",
     name: "Ana",
     memberships: [{ orgId: DEMO_ORG_ID, role: "VOLUNTEER" }],
+    orgId: DEMO_ORG_ID,
+    role: "VOLUNTEER",
   },
 };
 
