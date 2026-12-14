@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { EventNav, type EventNavItem } from "@/app/organizer/_components/event-nav";
 import { NoAccess } from "@/app/organizer/_components/no-access";
+import { signOutAction } from "@/app/signin/actions";
+import { TopNav } from "@/app/organizer/_components/top-nav";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
 import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import { ROLE_LABELS } from "@/lib/format/role-label";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
 
 // The sidebar and role come from the current user and the database, so never prerender.
@@ -28,11 +32,8 @@ async function sidebarEvents(orgId: string): Promise<EventNavItem[]> {
 }
 
 function roleLabel(user: CurrentUser | null, orgId: string | null): string {
-  const role = user?.memberships.find((m) => m.orgId === orgId)?.role ?? user?.memberships[0]?.role;
-  if (role === "ORG_ADMIN") return "Org admin";
-  if (role === "ORGANIZER") return "Organizer";
-  if (role === "VOLUNTEER") return "Volunteer";
-  return "Signed out";
+  const role = user?.memberships.find((m) => m.orgId === orgId)?.role ?? user?.role;
+  return role ? ROLE_LABELS[role] : "Signed out";
 }
 
 /** The ops console shell: dark header and event sidebar beside a dense working area. */
@@ -48,12 +49,25 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
           <span aria-hidden="true" className="size-2.5 rounded-xs bg-alarm" />
           Event Shift Scheduler
         </span>
-        <span className="border-b-2 border-alarm py-[15px] font-medium text-white">Events</span>
+        <TopNav />
         <span className="ml-auto flex items-center gap-2 text-[13px] text-side-text">
           <span className="hidden sm:inline">{user?.name ?? "Not signed in"}</span>
           <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
             {roleLabel(user, orgId)}
           </span>
+          <Link
+            href="/signin"
+            className="text-side-text underline-offset-2 hover:text-white hover:underline"
+          >
+            Switch role
+          </Link>
+          {user && (
+            <form action={signOutAction}>
+              <button type="submit" className="text-side-text hover:text-white hover:underline">
+                Sign out
+              </button>
+            </form>
+          )}
         </span>
       </header>
       <aside className="border-side-line bg-side p-2 text-side-text md:border-r md:px-2.5 md:py-4">

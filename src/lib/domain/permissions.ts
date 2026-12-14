@@ -3,10 +3,22 @@ export type Role = "ORG_ADMIN" | "ORGANIZER" | "VOLUNTEER";
 
 export type Membership = { readonly orgId: string; readonly role: Role };
 
-/** The signed-in user, with their role in each org they belong to. */
+/**
+ * The signed-in user, with their role in each org they belong to.
+ * `orgId` and `role` are the primary membership (issue #11's `{ id, orgId, role }` shape), or null when there is none.
+ */
 export type CurrentUser = {
   readonly id: string;
   readonly name: string;
+  readonly memberships: readonly Membership[];
+  readonly orgId: string | null;
+  readonly role: Role | null;
+};
+
+/** A user as stored: the name may be missing (e.g. a GitHub account without one). */
+export type UserRecord = {
+  readonly id: string;
+  readonly name: string | null;
   readonly memberships: readonly Membership[];
 };
 
@@ -26,4 +38,25 @@ export function managedOrgId(user: CurrentUser | null): string | null {
 /** True when `user` is a volunteer in at least one org, so they may manage their own availability. */
 export function canVolunteer(user: CurrentUser | null): boolean {
   return user?.memberships.some((m) => m.role === "VOLUNTEER") ?? false;
+}
+
+/** Builds the CurrentUser for a stored user, picking the primary membership for `orgId` and `role`. */
+export function toCurrentUser(record: UserRecord): CurrentUser {
+  const primary = [...record.memberships].sort(byPrimary)[0];
+  return {
+    id: record.id,
+    name: record.name ?? "Unnamed user",
+    memberships: record.memberships.map((m) => ({ orgId: m.orgId, role: m.role })),
+    orgId: primary?.orgId ?? null,
+    role: primary?.role ?? null,
+  };
+}
+
+/** Lower ranks first: the primary membership is the highest role, then the lowest org id. */
+const ROLE_RANK: Readonly<Record<Role, number>> = { ORG_ADMIN: 0, ORGANIZER: 1, VOLUNTEER: 2 };
+
+function byPrimary(a: Membership, b: Membership): number {
+  return (
+    ROLE_RANK[a.role] - ROLE_RANK[b.role] || (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : 0)
+  );
 }

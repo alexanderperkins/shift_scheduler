@@ -6,21 +6,27 @@ import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-even
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
+import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
+import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { seedEvents } from "@/lib/repositories/seed-events";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
+import { seedUserRecords } from "@/lib/repositories/seed-users";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
+import type { UserRepository } from "@/lib/repositories/user-repository";
 
 export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
+export type { UserRepository } from "@/lib/repositories/user-repository";
 
 // Cached on globalThis so in-memory edits survive Next.js dev module reloads within one server process.
 const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
+  userRepository?: UserRepository;
 };
 
 /**
@@ -32,6 +38,14 @@ export function getShiftRepository(): ShiftRepository {
     ? createPrismaShiftRepository(getPrismaClient())
     : createInMemoryShiftRepository(seedShifts);
   return cache.shiftRepository;
+}
+
+/** The app's user repository, chosen the same way as the shift repository. Reads memberships fresh on every call. */
+export function getUserRepository(): UserRepository {
+  cache.userRepository ??= process.env.DATABASE_URL
+    ? createPrismaUserRepository(getPrismaClient())
+    : createInMemoryUserRepository(seedUserRecords);
+  return cache.userRepository;
 }
 
 /** The app's event repository, chosen the same way as the shift repository. */

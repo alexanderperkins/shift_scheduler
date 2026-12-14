@@ -1,0 +1,197 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DashboardView } from "@/app/organizer/_components/dashboard-view";
+import type { OrgEvent } from "@/lib/domain/event";
+import type { CurrentUser } from "@/lib/domain/permissions";
+import type { Shift } from "@/lib/domain/shift";
+import { loadDashboard, type DashboardDeps } from "@/lib/organizer/dashboard-service";
+import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
+import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
+
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
+// The layout's sign-out button imports Auth.js, which can't load under Vitest.
+vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/organizer/dashboard",
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  },
+}));
+
+const { default: DashboardPage } = await import("@/app/organizer/dashboard/page");
+const { default: OrganizerLayout } = await import("@/app/organizer/layout");
+const { default: OrganizerPage } = await import("@/app/organizer/page");
+
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "");
+  getSessionUserId.mockResolvedValue("user-organizer");
+});
+afterEach(() => vi.unstubAllEnvs());
+
+const ORG = "org-1";
+const at = (hhmm: string) => `2026-12-20T${hhmm}:00.000Z`;
+const NOW = new Date("2026-12-19T12:00:00.000Z");
+const UTC = { timeZone: "UTC", locale: "en-US" };
+
+const organizer: CurrentUser = {
+  id: "u-org",
+  name: "Olivia",
+  memberships: [{ orgId: ORG, role: "ORGANIZER" }],
+  orgId: ORG,
+  role: "ORGANIZER",
+};
+const volunteer: CurrentUser = {
+  id: "vol-a",
+  name: "Ana",
+  memberships: [{ orgId: ORG, role: "VOLUNTEER" }],
+  orgId: ORG,
+  role: "VOLUNTEER",
+};
+
+const events: OrgEvent[] = [
+  { id: "fair", orgId: ORG, name: "Winter Fair", category: "COMMUNITY", address: null },
+  { id: "elsewhere", orgId: "org-2", name: "Other Org Gala", category: "OTHER", address: null },
+];
+
+function shift(
+  id: string,
+  start: string,
+  end: string,
+  volunteerIds: string[],
+  extra: Partial<Shift> = {},
+): Shift {
+  return {
+    id,
+    eventId: "fair",
+    start: at(start),
+    end: at(end),
+    minStaff: 2,
+    maxStaff: 3,
+    cancelled: false,
+    assignedVolunteerIds: volunteerIds,
+    ...extra,
+  };
+}
+
+/** One shift of each status, one double-booking (vol-ben on tickets and booth), and one cancelled clash. */
+const shifts: Shift[] = [
+  shift("setup", "08:00", "10:00", ["vol-ana"]),
+  shift("tickets", "10:00", "13:00", ["vol-ana", "vol-ben"]),
+  shift("booth", "12:00", "14:00", ["vol-ben", "vol-cho", "vol-dev", "vol-eli"]),
+  shift("teardown", "12:00", "14:00", ["vol-ana"], { cancelled: true }),
+  shift("gala", "08:00", "09:00", ["vol-zed"], { eventId: "elsewhere" }),
+];
+
+function deps(user: CurrentUser | null): DashboardDeps {
+  return {
+    user,
+    events: createInMemoryEventRepository(events),
+    shifts: createInMemoryShiftRepository(shifts),
+    now: () => NOW,
+  };
+}
+
+async function renderDashboard(user: CurrentUser | null = organizer) {
+  const result = await loadDashboard(deps(user));
+  if (result.status !== "ok") throw new Error(`expected ok, got ${result.status}`);
+  return renderToStaticMarkup(<DashboardView dashboard={result.dashboard} formatOptions={UTC} />);
+}
+
+describe("organizer dashboard (repository fakes)", () => {
+  it("lists the org's upcoming shifts with their staffing status", async () => {
+    const html = await renderDashboard();
+
+    expect(html).toMatch(/data-shift-id="setup"[^>]*data-status="understaffed"/);
+    expect(html).toMatch(/data-shift-id="tickets"[^>]*data-status="covered"/);
+    expect(html).toMatch(/data-shift-id="booth"[^>]*data-status="overstaffed"/);
+    expect(html).toContain("Winter Fair");
+  });
+
+  it("leaves out cancelled shifts and other orgs' shifts", async () => {
+    const html = await renderDashboard();
+
+    expect(html).not.toContain('data-shift-id="teardown"');
+    expect(html).not.toContain('data-shift-id="gala"');
+    expect(html).not.toContain("Other Org Gala");
+  });
+
+  it("flags the double-booked volunteer on both shifts, naming the conflicting shift", async () => {
+    const html = await renderDashboard();
+
+    expect(html).toMatch(
+      /data-conflict-shift="tickets"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="booth"/,
+    );
+    expect(html).toMatch(
+      /data-conflict-shift="booth"[^>]*data-volunteer="vol-ben"[^>]*data-other-shift="tickets"/,
+    );
+    expect(html).toContain("12:00 PM – 2:00 PM");
+    // vol-ana is also on the cancelled teardown shift, which must not count as a clash.
+    expect(html).not.toContain('data-volunteer="vol-ana"');
+  });
+
+  it("shows the counts in the stats row", async () => {
+    const html = await renderDashboard();
+
+    expect(html).toMatch(/data-stat="understaffed"[^]*?>1</);
+    expect(html).toMatch(/data-stat="covered"[^]*?>1</);
+    expect(html).toMatch(/data-stat="overstaffed"[^]*?>1</);
+    expect(html).toMatch(/data-stat="conflicts"[^]*?>1</);
+  });
+
+  it("refuses anyone who does not organize an org", async () => {
+    await expect(loadDashboard(deps(volunteer))).resolves.toEqual({ status: "forbidden" });
+    await expect(loadDashboard(deps(null))).resolves.toEqual({ status: "forbidden" });
+  });
+
+  it("says so when there are no upcoming shifts", async () => {
+    const result = await loadDashboard({
+      ...deps(organizer),
+      now: () => new Date("2027-01-01T00:00:00.000Z"),
+    });
+    if (result.status !== "ok") throw new Error("expected ok");
+
+    const html = renderToStaticMarkup(
+      <DashboardView dashboard={result.dashboard} formatOptions={UTC} />,
+    );
+
+    expect(html).toContain("No upcoming shifts");
+    expect(html).not.toContain("data-shift-id");
+  });
+});
+
+describe("dashboard page", () => {
+  it("shows the demo org's shifts, including past ones with ?show=all", async () => {
+    const html = renderToStaticMarkup(
+      await DashboardPage({ searchParams: Promise.resolve({ show: "all" }) }),
+    );
+
+    expect(html).toContain('data-shift-id="shift-setup"');
+    expect(html).toMatch(/data-conflict-shift="shift-tickets"[^>]*data-volunteer="vol-ben"/);
+    expect(html).not.toContain('data-shift-id="shift-delivery"');
+  });
+
+  it("shows no shift data to a volunteer", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+
+    const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
+
+    expect(html).toContain("You don&#x27;t have access");
+    expect(html).not.toContain("data-shift-id");
+  });
+});
+
+describe("organizer navigation", () => {
+  it("links to the dashboard from the header and marks it as the current section", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/organizer\/dashboard"/);
+    expect(html).not.toMatch(/<a aria-current="page"[^>]*href="\/organizer\/events"/);
+    expect(html).toMatch(/href="\/organizer\/events"/);
+  });
+
+  it("sends /organizer to the dashboard", () => {
+    expect(() => OrganizerPage()).toThrow("NEXT_REDIRECT /organizer/dashboard");
+  });
+});

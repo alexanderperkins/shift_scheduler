@@ -5,9 +5,10 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, type EventCategory, type Role } from "../src/generated/prisma/client";
+import { PrismaClient, type EventCategory } from "../src/generated/prisma/client";
 import { seedAvailability } from "../src/lib/repositories/seed-availability";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
+import { seedUsers } from "../src/lib/repositories/seed-users";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
@@ -18,21 +19,8 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 
 const org = { id: "org-demo", name: "Northeastern Volunteer Club", slug: "nu-volunteer-club" };
 
-const users: { id: string; name: string; email: string; role: Role }[] = [
-  { id: "user-admin", name: "Avery Admin", email: "admin@example.com", role: "ORG_ADMIN" },
-  {
-    id: "user-organizer",
-    name: "Olivia Organizer",
-    email: "organizer@example.com",
-    role: "ORGANIZER",
-  },
-  // Volunteer ids match `assignedVolunteerIds` in src/lib/repositories/seed-shifts.ts.
-  { id: "vol-ana", name: "Ana", email: "ana@example.com", role: "VOLUNTEER" },
-  { id: "vol-ben", name: "Ben", email: "ben@example.com", role: "VOLUNTEER" },
-  { id: "vol-cho", name: "Cho", email: "cho@example.com", role: "VOLUNTEER" },
-  { id: "vol-dev", name: "Dev", email: "dev@example.com", role: "VOLUNTEER" },
-  { id: "vol-eli", name: "Eli", email: "eli@example.com", role: "VOLUNTEER" },
-];
+// Shared with the in-memory user repository, so demo sign-in finds the same users with or without a database.
+const users = seedUsers;
 
 const events: {
   id: string;

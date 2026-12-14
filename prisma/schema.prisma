@@ -1,5 +1,5 @@
 // Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
-// Feature tables (Availability: #13; Signup, CheckIn, DraftRun, Auth.js tables) are added by their own issues.
+// Feature tables (Signup, CheckIn, DraftRun) are added by their own issues; Auth.js tables came with #11, Availability with #13.
 // Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
 
 generator client {
@@ -45,7 +45,56 @@ model User {
 
   memberships  Membership[]
   assignments  ShiftAssignment[]
+  // Auth.js relations (issue #11). Prisma-only fields: no column change on "User".
+  accounts     Account[]
+  sessions     Session[]
+  // Availability windows (issue #13). Prisma-only field: no column change on "User".
   availability Availability[]
+}
+
+// Auth.js Prisma adapter tables (issue #11). Field names must match the adapter exactly.
+// Sessions use the JWT strategy, so Session stays empty; the adapter still needs the model.
+
+/// An OAuth account (e.g. GitHub) linked to a User.
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime @db.Timestamptz(3)
+
+  @@id([identifier, token])
 }
 
 model Org {
