@@ -5,6 +5,7 @@ import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memo
 import {
   addAvailability,
   listMyAvailability,
+  listOrgAvailability,
   removeAvailability,
   type AvailabilityDeps,
 } from "@/lib/volunteer/availability-service";
@@ -108,7 +109,7 @@ describe("addAvailability", () => {
       status: "invalid",
       errors: { end: "End must be after start." },
     });
-    expect(await availability.listAll()).toEqual([]);
+    expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
   });
 
   it.each([
@@ -119,7 +120,7 @@ describe("addAvailability", () => {
     const { deps, availability } = setup(currentUser);
 
     expect(await addAvailability(deps, { start: "nope" })).toEqual({ status: "forbidden" });
-    expect(await availability.listAll()).toEqual([]);
+    expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
   });
 
   it("ignores a volunteer id smuggled into the input", async () => {
@@ -137,14 +138,14 @@ describe("removeAvailability", () => {
     const { deps, availability } = setup(user("VOLUNTEER"), [mine("a1", "09:00", "10:00")]);
 
     expect(await removeAvailability(deps, "a1")).toEqual({ status: "removed" });
-    expect(await availability.listAll()).toEqual([]);
+    expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([]);
   });
 
   it("reports another volunteer's window as not found and keeps it", async () => {
     const { deps, availability } = setup(user("VOLUNTEER"), [theirs]);
 
     expect(await removeAvailability(deps, "b1")).toEqual({ status: "not-found" });
-    expect(await availability.listAll()).toEqual([theirs]);
+    expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toEqual([theirs]);
   });
 
   it.each([undefined, 42, "missing"])(
@@ -160,6 +161,62 @@ describe("removeAvailability", () => {
     const { deps, availability } = setup(null, [mine("a1", "09:00", "10:00")]);
 
     expect(await removeAvailability(deps, "a1")).toEqual({ status: "forbidden" });
-    expect(await availability.listAll()).toHaveLength(1);
+    expect(await availability.listByVolunteers(["vol-a", "vol-b"])).toHaveLength(1);
+  });
+});
+
+describe("listOrgAvailability", () => {
+  const otherOrgWindow: Availability = {
+    id: "x1",
+    volunteerId: "vol-x",
+    start: at("09:00"),
+    end: at("17:00"),
+  };
+  // vol-a and vol-b volunteer for org-1; vol-x only for org-2.
+  const volunteersByOrg: Record<string, string[]> = {
+    "org-1": ["vol-a", "vol-b"],
+    "org-2": ["vol-x"],
+  };
+  const users = {
+    async listVolunteerIds(orgId: string) {
+      return volunteersByOrg[orgId] ?? [];
+    },
+  };
+
+  function orgSetup(currentUser: CurrentUser | null) {
+    const { deps } = setup(currentUser, [mine("a1", "08:00", "09:00"), theirs, otherOrgWindow]);
+    return { ...deps, users };
+  }
+
+  it.each(["ORGANIZER", "ORG_ADMIN"] as const)(
+    "gives an %s of the org only the windows of that org's volunteers",
+    async (role) => {
+      const deps = orgSetup(user(role, "org-person"));
+
+      expect(await listOrgAvailability(deps, "org-1")).toEqual({
+        status: "ok",
+        windows: [mine("a1", "08:00", "09:00"), theirs],
+      });
+    },
+  );
+
+  it("never returns windows of a volunteer who is only in another org", async () => {
+    const deps = orgSetup(user("ORGANIZER", "org-person"));
+
+    const result = await listOrgAvailability(deps, "org-1");
+
+    expect(result.status === "ok" && result.windows.map((w) => w.volunteerId)).not.toContain(
+      "vol-x",
+    );
+  });
+
+  it.each([
+    ["a signed-out visitor", null, "org-1"],
+    ["a volunteer of the org", user("VOLUNTEER"), "org-1"],
+    ["an organizer of a different org", user("ORGANIZER", "org-person"), "org-2"],
+  ])("is forbidden for %s", async (_label, currentUser, orgId) => {
+    expect(await listOrgAvailability(orgSetup(currentUser), orgId)).toEqual({
+      status: "forbidden",
+    });
   });
 });

@@ -26,14 +26,20 @@ describe("in-memory AvailabilityRepository", () => {
     expect(await repo.listByVolunteer("nobody")).toEqual([]);
   });
 
-  it("lists every window ordered by volunteer, then start", async () => {
+  it("lists only the given volunteers' windows, ordered by volunteer, then start", async () => {
     const repo = repoWith([
       stored("b1", "vol-b", "09:00", "10:00"),
+      stored("c1", "vol-c", "08:00", "09:00"),
       stored("a2", "vol-a", "13:00", "14:00"),
       stored("a1", "vol-a", "09:00", "10:00"),
     ]);
 
-    expect((await repo.listAll()).map((a) => a.id)).toEqual(["a1", "a2", "b1"]);
+    expect((await repo.listByVolunteers(["vol-b", "vol-a"])).map((a) => a.id)).toEqual([
+      "a1",
+      "a2",
+      "b1",
+    ]);
+    expect(await repo.listByVolunteers([])).toEqual([]);
   });
 
   it("adds a window with a new id", async () => {
@@ -83,7 +89,7 @@ describe("in-memory AvailabilityRepository", () => {
 
     expect(await repo.remove("vol-a", "b1")).toBe(false);
     expect(await repo.remove("vol-a", "missing")).toBe(false);
-    expect(await repo.listAll()).toHaveLength(1);
+    expect(await repo.listByVolunteers(["vol-a", "vol-b"])).toHaveLength(1);
   });
 
   it("returns copies, so callers can't change stored windows", async () => {

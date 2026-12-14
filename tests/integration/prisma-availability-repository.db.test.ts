@@ -18,9 +18,9 @@ describe.skipIf(!url)("Prisma AvailabilityRepository against PostgreSQL", () => 
   });
 
   it("returns the seeded windows with the same data as the in-memory seed", async () => {
-    const seeded = (await repo.listAll()).filter((w) =>
-      seedAvailability.some((s) => s.id === w.id),
-    );
+    const seeded = (
+      await repo.listByVolunteers([...new Set(seedAvailability.map((s) => s.volunteerId))])
+    ).filter((w) => seedAvailability.some((s) => s.id === w.id));
     expect(seeded).toEqual(
       [...seedAvailability].sort(
         (a, b) =>

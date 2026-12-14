@@ -62,13 +62,27 @@ describe("Prisma AvailabilityRepository", () => {
     ]);
   });
 
-  it("lists every window ordered by volunteer, then start", async () => {
+  it("lists only the given volunteers' windows, ordered by volunteer, then start", async () => {
     const { source, calls } = fakeSource([makeRow("a1"), makeRow("b1", "vol-b")]);
 
-    const windows = await createPrismaAvailabilityRepository(source).listAll();
+    const windows = await createPrismaAvailabilityRepository(source).listByVolunteers([
+      "vol-a",
+      "vol-b",
+    ]);
 
     expect(windows.map((w) => w.volunteerId)).toEqual(["vol-a", "vol-b"]);
-    expect(calls[0]?.args).toEqual({ orderBy: order, select: columns });
+    expect(calls[0]?.args).toEqual({
+      where: { userId: { in: ["vol-a", "vol-b"] } },
+      orderBy: order,
+      select: columns,
+    });
+  });
+
+  it("skips the query when no volunteers are given", async () => {
+    const { source, calls } = fakeSource([makeRow("a1")]);
+
+    expect(await createPrismaAvailabilityRepository(source).listByVolunteers([])).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("deletes the absorbed windows (only the volunteer's own) and creates the merged one in one transaction", async () => {
