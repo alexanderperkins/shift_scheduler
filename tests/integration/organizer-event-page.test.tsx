@@ -65,6 +65,18 @@ describe("organizer event page", () => {
     expect(html).not.toMatch(/href="[^"]*\?add=1"/);
   });
 
+  it("puts the add and edit shift forms below the shifts table", async () => {
+    const adding = renderToStaticMarkup(await renderEventPage("spring-fair", undefined, "1"));
+    const editing = renderToStaticMarkup(await renderEventPage("spring-fair", "shift-tickets"));
+
+    for (const html of [adding, editing]) {
+      const table = html.indexOf('aria-labelledby="h-shifts"');
+      const form = html.indexOf('aria-labelledby="h-shift"');
+      expect(table).toBeGreaterThan(-1);
+      expect(form).toBeGreaterThan(table);
+    }
+  });
+
   it("opens the edit form for ?shift=<id> and marks that row", async () => {
     const editing = renderToStaticMarkup(await renderEventPage("spring-fair", "shift-tickets"));
 
