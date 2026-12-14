@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
-import { RulesCard } from "@/app/organizer/_components/rules-card";
 import { ShiftForm } from "@/app/organizer/_components/shift-form";
 import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
 import { card, cardTitle, primaryButton } from "@/app/organizer/_components/styles";
@@ -47,14 +46,13 @@ export default async function EventPage({ params, searchParams }: EventPageProps
       <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
       <EventHeader event={event} />
       {formOpen && (
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 md:grid-cols-2">
+        <div className="max-w-xl">
           <ShiftForm
             key={editing?.id ?? "new"}
             eventId={event.id}
             shift={editing}
             suggestedStart={latestEnd}
           />
-          <RulesCard />
         </div>
       )}
       <section className={card} aria-labelledby="h-shifts">

@@ -1,5 +1,4 @@
 import { EventForm } from "@/app/organizer/_components/event-form";
-import { RulesCard } from "@/app/organizer/_components/rules-card";
 import { card, cardTitle } from "@/app/organizer/_components/styles";
 
 export default async function NewEventPage() {
@@ -18,7 +17,6 @@ export default async function NewEventPage() {
           </p>
         </section>
       </div>
-      <RulesCard />
     </div>
   );
 }
