@@ -9,6 +9,8 @@ export interface ShiftRepository {
   listAll(): Promise<Shift[]>;
   /** One event's shifts, including cancelled ones, ordered by start time then id. */
   listByEvent(eventId: string): Promise<Shift[]>;
+  /** Shifts `volunteerId` is assigned to, including cancelled ones, ordered by start time then id. */
+  listByVolunteer(volunteerId: string): Promise<Shift[]>;
   get(id: string): Promise<Shift | null>;
   /** Adds an uncancelled shift with no volunteers. `input` must already be validated. */
   create(eventId: string, input: ShiftInput): Promise<Shift>;

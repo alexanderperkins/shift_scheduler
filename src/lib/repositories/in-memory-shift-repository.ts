@@ -38,6 +38,11 @@ export function createInMemoryShiftRepository(
     async listByEvent(eventId) {
       return sorted([...shifts.values()].filter((shift) => shift.eventId === eventId));
     },
+    async listByVolunteer(volunteerId) {
+      return sorted(
+        [...shifts.values()].filter((shift) => shift.assignedVolunteerIds.includes(volunteerId)),
+      );
+    },
     async get(id) {
       const shift = shifts.get(id);
       return shift ? copyShift(shift) : null;

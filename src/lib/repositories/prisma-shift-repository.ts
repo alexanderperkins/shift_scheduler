@@ -25,6 +25,13 @@ const order = [{ start: "asc" }, { id: "asc" }] satisfies Prisma.ShiftOrderByWit
 
 type ShiftColumns = { start: Date; end: Date; minStaff: number; maxStaff: number };
 
+type AssignedTo = { assignments: { some: { userId: string } } };
+
+/** Only shifts `userId` is assigned to. The filter runs in the database, so no one else's shifts are read. */
+function assignedTo(userId: string): AssignedTo {
+  return { assignments: { some: { userId } } };
+}
+
 /** The slice of a Prisma interactive-transaction client that signUp and withdraw use. */
 export interface AssignmentTx {
   /** Tagged-template raw query: values are sent as parameters, never spliced into the SQL. */
@@ -32,7 +39,7 @@ export interface AssignmentTx {
   shift: {
     findUnique(args: { where: { id: string }; include: typeof include }): Promise<ShiftRow | null>;
     findMany(args: {
-      where: { assignments: { some: { userId: string } } };
+      where: AssignedTo;
       orderBy: typeof order;
       include: typeof include;
     }): Promise<ShiftRow[]>;
@@ -50,7 +57,7 @@ export interface ShiftRowSource {
   $transaction<T>(fn: (tx: AssignmentTx) => Promise<T>): Promise<T>;
   shift: {
     findMany(args: {
-      where?: { eventId: string };
+      where?: { eventId: string } | AssignedTo;
       orderBy: typeof order;
       include: typeof include;
     }): Promise<ShiftRow[]>;
@@ -116,6 +123,14 @@ export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository
       const rows = await db.shift.findMany({ where: { eventId }, orderBy: order, include });
       return rows.map(toShift);
     },
+    async listByVolunteer(volunteerId) {
+      const rows = await db.shift.findMany({
+        where: assignedTo(volunteerId),
+        orderBy: order,
+        include,
+      });
+      return rows.map(toShift);
+    },
     async get(id) {
       const row = await db.shift.findUnique({ where: { id }, include });
       return row ? toShift(row) : null;
@@ -136,7 +151,7 @@ export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository
         }
         const target = await tx.shift.findUnique({ where: { id: shiftId }, include });
         const theirs = await tx.shift.findMany({
-          where: { assignments: { some: { userId: volunteerId } } },
+          where: assignedTo(volunteerId),
           orderBy: order,
           include,
         });
