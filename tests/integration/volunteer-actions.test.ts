@@ -39,7 +39,6 @@ describe("volunteer Server Actions", () => {
     });
     expect(await assigned("shift-info-booth")).toEqual(["vol-ben", "vol-eli"]);
     expect(revalidatePath).toHaveBeenCalledWith("/volunteer", "layout");
-    expect(revalidatePath).toHaveBeenCalledWith("/shifts");
     expect(revalidatePath).toHaveBeenCalledWith("/organizer", "layout");
 
     expect(await withdrawAction(null, form("shift-info-booth"))).toEqual({

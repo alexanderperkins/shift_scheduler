@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeView } from "@/app/_components/home-view";
 import { SiteNav } from "@/app/_components/site-nav";
 import type { HomeSummary } from "@/lib/domain/home-summary";
-import { AVAILABILITY_PATH, CREATE_ORG_PATH, MY_SHIFTS_PATH } from "@/lib/routes";
+import { AVAILABILITY_PATH, CREATE_ORG_PATH, VOLUNTEER_SHIFTS_PATH } from "@/lib/routes";
 
 const getSessionUserId = vi.fn<() => Promise<string | null>>();
 vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
@@ -68,7 +68,7 @@ describe("home page (/)", () => {
 
     expect(html).toContain("My upcoming shifts");
     expect(html).toContain("Spring Fair");
-    expect(html).toMatch(linkTo(MY_SHIFTS_PATH));
+    expect(html).toMatch(linkTo(VOLUNTEER_SHIFTS_PATH));
     expect(html).not.toContain("Events I manage");
     expect(html).not.toMatch(linkTo("/organizer/dashboard"));
   });
@@ -201,7 +201,7 @@ describe("SiteNav", () => {
 
     expect(manager).toMatch(linkTo("/organizer/dashboard"));
     expect(volunteer).not.toMatch(linkTo("/organizer/dashboard"));
-    expect(volunteer).toMatch(linkTo(MY_SHIFTS_PATH));
+    expect(volunteer).toMatch(linkTo(VOLUNTEER_SHIFTS_PATH));
     expect(volunteer).toContain("Sign out");
   });
 

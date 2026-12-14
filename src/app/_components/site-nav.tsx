@@ -3,7 +3,6 @@ import { signOutAction } from "@/app/signin/actions";
 import {
   AVAILABILITY_PATH,
   HOME_PATH,
-  MY_SHIFTS_PATH,
   ORGANIZER_DASHBOARD_PATH,
   VOLUNTEER_SHIFTS_PATH,
 } from "@/lib/routes";
@@ -52,9 +51,6 @@ export function SiteNav({ userName, managesAnyOrg }: SiteNavProps) {
             className="rounded-lg bg-[#e6f2f0] px-3 py-2.5 text-sm font-semibold text-[#0f766e]"
           >
             Home
-          </Link>
-          <Link href={MY_SHIFTS_PATH} className={linkClass}>
-            My shifts
           </Link>
           <Link href={VOLUNTEER_SHIFTS_PATH} className={linkClass}>
             Volunteer shifts
