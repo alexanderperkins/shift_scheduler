@@ -59,13 +59,11 @@ function rejectionFor(
   if (!target || target.eventId !== input.eventId) return { rejection: "unknown-shift" };
 
   const signup = checkSignup(shifts, proposal.volunteerId, proposal.shiftId, input.now);
-  if (!signup.allowed) {
-    if (signup.reason === "overlap" && input.volunteerIds.includes(proposal.volunteerId)) {
-      return { rejection: "overlap", conflictingShiftIds: signup.conflictingShiftIds };
-    }
-    if (signup.reason !== "overlap") return { rejection: signup.reason };
-  }
+  if (!signup.allowed && signup.reason !== "overlap") return { rejection: signup.reason };
   if (!input.volunteerIds.includes(proposal.volunteerId)) return { rejection: "not-volunteer" };
+  if (!signup.allowed) {
+    return { rejection: "overlap", conflictingShiftIds: signup.conflictingShiftIds };
+  }
   if (!isAvailable(input.availability, proposal.volunteerId, target)) {
     return { rejection: "not-available" };
   }
