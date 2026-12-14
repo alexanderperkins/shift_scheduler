@@ -158,7 +158,6 @@ describe("organizer dashboard (repository fakes)", () => {
     const second = await loadDashboard(deps(twoOrgs), { orgId: "org-2" });
 
     expect(first.status === "ok" && first.orgId).toBe(ORG);
-    expect(first.status === "ok" && first.managedOrgIds).toEqual([ORG, "org-2"]);
     expect(second.status === "ok" && second.orgId).toBe("org-2");
     expect(second.status === "ok" && second.dashboard.rows.map((row) => row.eventName)).toEqual([
       "Other Org Gala",

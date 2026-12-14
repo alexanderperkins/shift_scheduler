@@ -1,5 +1,5 @@
 import { buildDashboard, type Dashboard } from "@/lib/domain/dashboard";
-import { managedOrgIds, pickManagedOrgId, type CurrentUser } from "@/lib/domain/permissions";
+import { pickManagedOrgId, type CurrentUser } from "@/lib/domain/permissions";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
@@ -17,8 +17,6 @@ export type DashboardResult =
       readonly dashboard: Dashboard;
       /** The org shown. */
       readonly orgId: string;
-      /** Every org the user manages, so the page can switch between them. */
-      readonly managedOrgIds: readonly string[];
     }
   | { readonly status: "forbidden" };
 
@@ -38,5 +36,5 @@ export async function loadDashboard(
   // All shifts, not just this org's, so a volunteer double-booked across orgs is still flagged.
   const [events, shifts] = await Promise.all([deps.events.listByOrg(orgId), deps.shifts.listAll()]);
   const dashboard = buildDashboard({ events, shifts, now: deps.now().toISOString(), includePast });
-  return { status: "ok", dashboard, orgId, managedOrgIds: managedOrgIds(deps.user) };
+  return { status: "ok", dashboard, orgId };
 }

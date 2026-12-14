@@ -3,7 +3,6 @@ import {
   canManageEvents,
   canVolunteerIn,
   managedOrgId,
-  managedOrgIds,
   pickManagedOrgId,
   toCurrentUser,
   volunteerOrgIds,
@@ -221,18 +220,5 @@ describe("pickManagedOrgId", () => {
     expect(
       pickManagedOrgId(userWith([{ orgId: "org-v", role: "VOLUNTEER" }]), undefined),
     ).toBeNull();
-  });
-});
-
-describe("managedOrgIds", () => {
-  it("lists every org the user organizes or administers, in membership order", () => {
-    const user = userWith([
-      { orgId: "org-a", role: "ORGANIZER" },
-      { orgId: "org-v", role: "VOLUNTEER" },
-      { orgId: "org-b", role: "ORG_ADMIN" },
-    ]);
-
-    expect(managedOrgIds(user)).toEqual(["org-a", "org-b"]);
-    expect(managedOrgIds(null)).toEqual([]);
   });
 });
