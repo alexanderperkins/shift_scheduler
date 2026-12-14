@@ -149,3 +149,18 @@ describe("in-memory OrgRepository seed invites", () => {
     expect(await repo.redeemInvite("inv-seed", "u-new", now)).toBe(true);
   });
 });
+
+describe("withInMemoryMemberships volunteer ids", () => {
+  it("lists the org's volunteers from the org repository, so joins and role changes count", async () => {
+    const orgs = newRepo();
+    const userRepo = withInMemoryMemberships(createInMemoryUserRepository(users), orgs);
+    const invite = await orgs.createInvite({ ...newInvite(), role: "VOLUNTEER" as const });
+
+    await orgs.redeemInvite(invite.id, "u-new", now);
+    expect(await userRepo.listVolunteerIds("org-a")).toEqual(["u-new", "u-vol"]);
+
+    await orgs.setRole("org-a", "u-vol", "ORGANIZER");
+    expect(await userRepo.listVolunteerIds("org-a")).toEqual(["u-new"]);
+    expect(await userRepo.listVolunteerIds("org-b")).toEqual([]);
+  });
+});
