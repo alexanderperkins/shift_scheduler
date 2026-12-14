@@ -38,6 +38,7 @@ describe("sign-in page", () => {
       ["user-admin", "Avery Admin", "Org admin"],
       ["user-organizer", "Olivia Organizer", "Organizer"],
       ["vol-ana", "Ana", "Volunteer"],
+      ["user-newcomer", "Nora Newcomer", "No org yet"],
     ]) {
       expect(html).toContain(`name="userId" value="${id}"`);
       expect(html).toContain(name);

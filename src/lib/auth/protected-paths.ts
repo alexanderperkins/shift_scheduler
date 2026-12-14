@@ -2,7 +2,7 @@
 export const DEFAULT_CALLBACK_URL = "/";
 
 /** Pages that need a signed-in user. The proxy only checks sign-in; roles are checked on the server. */
-const PROTECTED_PREFIXES = ["/organizer"];
+const PROTECTED_PREFIXES = ["/organizer", "/orgs"];
 
 function isProtected(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

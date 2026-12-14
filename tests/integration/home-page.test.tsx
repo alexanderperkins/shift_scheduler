@@ -32,6 +32,7 @@ afterEach(() => {
 });
 
 const EMPTY: HomeSummary = {
+  orgs: [],
   managedOrgs: null,
   upcomingShifts: null,
   showAvailabilityPrompt: false,
@@ -54,10 +55,12 @@ describe("home page (/)", () => {
     const html = renderToStaticMarkup(await Home());
 
     expect(html).toContain("Welcome back, Olivia Organizer");
-    expect(html).toContain("Events I manage");
+    expect(html).toContain("My organizations");
+    expect(html).toContain("Northeastern Volunteer Club");
+    expect(html).toMatch(linkTo("/orgs/org-demo"));
     expect(html).toContain("Spring Fair");
     expect(html).toContain("Food Drive");
-    expect(html).toMatch(linkTo("/organizer/dashboard"));
+    expect(html).not.toMatch(linkTo("/organizer/dashboard"));
     expect(html).not.toContain("My upcoming shifts");
   });
 
@@ -69,7 +72,10 @@ describe("home page (/)", () => {
     expect(html).toContain("My upcoming shifts");
     expect(html).toContain("Spring Fair");
     expect(html).toMatch(linkTo(VOLUNTEER_SHIFTS_PATH));
-    expect(html).not.toContain("Events I manage");
+    // A volunteer sees the org they joined, and no staffing details.
+    expect(html).toContain("My organizations");
+    expect(html).toMatch(linkTo("/orgs/org-demo"));
+    expect(html).not.toContain("below minimum staffing");
     expect(html).not.toMatch(linkTo("/organizer/dashboard"));
   });
 
@@ -107,7 +113,7 @@ describe("HomeView", () => {
     expect(html).toMatch(
       new RegExp(`<a[^>]*href="${CREATE_ORG_PATH}"[^>]*>Create organization</a>`),
     );
-    expect(html).not.toContain("Events I manage");
+    expect(html).not.toContain("My organizations");
     expect(html).not.toContain("My upcoming shifts");
   });
 
@@ -116,6 +122,7 @@ describe("HomeView", () => {
       ...EMPTY,
       isEmpty: false,
       managesAnyOrg: true,
+      orgs: [{ orgId: "org-a", name: "Harbor Club", role: "ORG_ADMIN" }],
       managedOrgs: [
         {
           orgId: "org-a",
@@ -137,6 +144,8 @@ describe("HomeView", () => {
 
     const html = renderToStaticMarkup(<HomeView summary={summary} formatOptions={UTC} />);
 
+    expect(html).toContain("Harbor Club");
+    expect(html).toMatch(linkTo("/orgs/org-a"));
     expect(html).toContain("Org admin");
     expect(html).toContain("3 shifts below minimum staffing");
     expect(html).toContain("1 double-booking");
@@ -149,6 +158,7 @@ describe("HomeView", () => {
       ...EMPTY,
       isEmpty: false,
       managesAnyOrg: true,
+      orgs: [{ orgId: "org-a", name: "Harbor Club", role: "ORGANIZER" }],
       managedOrgs: [
         { orgId: "org-a", role: "ORGANIZER", understaffedCount: 0, conflictCount: 0, events: [] },
       ],
@@ -195,22 +205,16 @@ describe("HomeView", () => {
 });
 
 describe("SiteNav", () => {
-  it("shows the Organizer menu only to users who manage an org", () => {
-    const manager = renderToStaticMarkup(<SiteNav userName="Olivia" managesAnyOrg />);
-    const volunteer = renderToStaticMarkup(<SiteNav userName="Ana" managesAnyOrg={false} />);
+  it("has no Organizer menu: orgs are reached from the home page", () => {
+    const html = renderToStaticMarkup(<SiteNav userName="Olivia" />);
 
-    expect(manager).toMatch(linkTo("/organizer/dashboard"));
-    expect(volunteer).not.toMatch(linkTo("/organizer/dashboard"));
-    expect(volunteer).toMatch(linkTo(VOLUNTEER_SHIFTS_PATH));
-    expect(volunteer).toContain("Sign out");
+    expect(html).not.toMatch(linkTo("/organizer/dashboard"));
+    expect(html).toMatch(linkTo(VOLUNTEER_SHIFTS_PATH));
+    expect(html).toContain("Sign out");
   });
 
-  it("links every signed-in user to their availability, whatever their orgs", () => {
-    const manager = renderToStaticMarkup(<SiteNav userName="Olivia" managesAnyOrg />);
-    const anyone = renderToStaticMarkup(<SiteNav userName="New" managesAnyOrg={false} />);
-
-    expect(manager).toMatch(linkTo(AVAILABILITY_PATH));
-    expect(anyone).toMatch(linkTo(AVAILABILITY_PATH));
+  it("links every signed-in user to their availability", () => {
+    expect(renderToStaticMarkup(<SiteNav userName="New" />)).toMatch(linkTo(AVAILABILITY_PATH));
   });
 });
 

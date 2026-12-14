@@ -1,23 +1,16 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/signin/actions";
-import {
-  AVAILABILITY_PATH,
-  HOME_PATH,
-  ORGANIZER_DASHBOARD_PATH,
-  VOLUNTEER_SHIFTS_PATH,
-} from "@/lib/routes";
+import { AVAILABILITY_PATH, HOME_PATH, VOLUNTEER_SHIFTS_PATH } from "@/lib/routes";
 
 type SiteNavProps = {
   userName: string;
-  /** Shows the Organizer link. This only hides a link: the organizer pages check the role on the server. */
-  managesAnyOrg: boolean;
 };
 
 const linkClass =
   "rounded-lg px-3 py-2.5 text-sm font-medium text-[#44443f] hover:bg-[#f1f1ec] hover:text-[#1a1a1a]";
 
 /** The signed-in app's top bar. */
-export function SiteNav({ userName, managesAnyOrg }: SiteNavProps) {
+export function SiteNav({ userName }: SiteNavProps) {
   return (
     <header className="border-b border-[#e5e5e0] bg-white">
       <nav
@@ -58,11 +51,6 @@ export function SiteNav({ userName, managesAnyOrg }: SiteNavProps) {
           <Link href={AVAILABILITY_PATH} className={linkClass}>
             My availability
           </Link>
-          {managesAnyOrg && (
-            <Link href={ORGANIZER_DASHBOARD_PATH} className={linkClass}>
-              Organizer
-            </Link>
-          )}
         </div>
         <span className="flex items-center gap-3 text-sm text-[#44443f]">
           <span className="hidden sm:inline">{userName}</span>

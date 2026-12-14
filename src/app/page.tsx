@@ -7,6 +7,7 @@ import { loadHome } from "@/lib/home/home-service";
 import { hasUpcomingAvailability } from "@/lib/domain/availability";
 import {
   getAvailabilityRepository,
+  getOrgRepository,
   getEventRepository,
   getShiftRepository,
 } from "@/lib/repositories";
@@ -35,11 +36,12 @@ export default async function Home() {
     shifts: getShiftRepository(),
     now: () => new Date(),
     hasAvailability,
+    orgName: async (orgId) => (await getOrgRepository().get(orgId))?.name ?? null,
   });
 
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-[#f6f6f3] font-sans text-[#1a1a1a]">
-      <SiteNav userName={user.name} managesAnyOrg={summary.managesAnyOrg} />
+      <SiteNav userName={user.name} />
       <main className="mx-auto box-border w-full max-w-[1200px] px-6 pt-8 pb-14">
         <h1 className="m-0 mb-7 text-[30px] font-bold tracking-tight">Welcome back, {user.name}</h1>
         <HomeView summary={summary} />

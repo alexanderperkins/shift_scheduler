@@ -1,15 +1,51 @@
 import Link from "next/link";
 import { LocalTime } from "@/app/organizer/_components/local-time";
-import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
-import {
-  STATUS_PILL,
-  card,
-  cardTitle,
-  pill,
-  smallButton,
-} from "@/app/organizer/_components/styles";
 import type { Dashboard, DashboardConflict, DashboardRow } from "@/lib/domain/dashboard";
+import type { ShiftDisplayStatus } from "@/lib/domain/staffing-status";
 import type { FormatOptions } from "@/lib/format/shift-time";
+import { ORGANIZER_DASHBOARD_PATH, organizerEventPath } from "@/lib/routes";
+
+// The home page's light theme (see src/app/_components/home-view.tsx).
+const card = "rounded-[14px] border border-[#e5e5e0] bg-white";
+const secondaryButton =
+  "inline-block whitespace-nowrap rounded-lg border border-[#d4d4cd] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1a1a1a] hover:bg-[#f1f1ec]";
+const pill = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const STATUS_PILL: Record<ShiftDisplayStatus, { label: string; className: string }> = {
+  understaffed: { label: "Understaffed", className: "bg-[#fff4e0] text-[#7a3a00]" },
+  covered: { label: "Covered", className: "bg-[#e6f2f0] text-[#0f5f58]" },
+  overstaffed: { label: "Overstaffed", className: "bg-[#eef0fb] text-[#33408a]" },
+  cancelled: { label: "Cancelled", className: "bg-[#f1f1ec] text-[#5f5f58]" },
+};
+
+/** The stats row: gaps (understaffed, open spots, double-bookings) turn red when non-zero. */
+function Stats({ dashboard }: { dashboard: Dashboard }) {
+  const stats = [
+    {
+      key: "understaffed",
+      label: "Understaffed",
+      alarm: true,
+      value: dashboard.counts.understaffed,
+    },
+    { key: "openSpots", label: "Open spots", alarm: true, value: dashboard.openSpots },
+    { key: "conflicts", label: "Double-bookings", alarm: true, value: dashboard.conflictCount },
+    { key: "covered", label: "Covered", alarm: false, value: dashboard.counts.covered },
+    { key: "overstaffed", label: "Overstaffed", alarm: false, value: dashboard.counts.overstaffed },
+  ];
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {stats.map(({ key, label, alarm, value }) => (
+        <div key={key} data-stat={key} className={`${card} flex flex-col-reverse px-5 py-4`}>
+          <dt className="text-[13px] text-[#5f5f58]">{label}</dt>
+          <dd
+            className={`m-0 text-[28px] leading-tight font-bold ${alarm && value > 0 ? "text-[#b42318]" : ""}`}
+          >
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 type DashboardViewProps = {
   dashboard: Dashboard;
@@ -32,7 +68,7 @@ function ConflictNote({
       data-conflict-shift={shiftId}
       data-volunteer={volunteerId}
       data-other-shift={otherShiftId ?? undefined}
-      className="text-xs text-ops-err"
+      className="text-[13px] text-[#8a1515]"
     >
       <span className="font-mono">{volunteerId}</span>
       {" is double-booked with "}
@@ -68,19 +104,19 @@ function Row({ row, formatOptions }: { row: DashboardRow; formatOptions?: Format
     <tr
       data-shift-id={shift.id}
       data-status={status}
-      className={`border-b border-ops-line align-top ${flagged ? "shadow-[inset_3px_0_0_var(--color-alarm)]" : ""}`}
+      className={`border-t border-[#efefea] align-top ${flagged ? "shadow-[inset_3px_0_0_#b42318]" : ""}`}
     >
-      <td className="py-2 pr-2.5 pl-2.5 whitespace-nowrap">
+      <td className="py-3.5 pr-3 pl-5 whitespace-nowrap">
         <LocalTime start={shift.start} end={shift.end} show="day" formatOptions={formatOptions} />
       </td>
-      <td className="py-2 pr-2.5 font-mono text-xs whitespace-nowrap">
+      <td className="py-3.5 pr-3 whitespace-nowrap text-[#44443f]">
         <LocalTime start={shift.start} end={shift.end} show="time" formatOptions={formatOptions} />
       </td>
-      <td className="py-2 pr-2.5">{row.eventName}</td>
-      <td className="py-2 pr-2.5 font-mono text-xs whitespace-nowrap">
+      <td className="py-3.5 pr-3 font-semibold">{row.eventName}</td>
+      <td className="py-3.5 pr-3 whitespace-nowrap text-[#44443f]">
         {`${shift.assignedVolunteerIds.length}/${shift.minStaff}–${shift.maxStaff}`}
       </td>
-      <td className="py-2 pr-2.5">
+      <td className="py-3.5 pr-3">
         <span className={`${pill} ${badge.className}`}>{badge.label}</span>
         {conflicts.length > 0 && (
           <ul className="mt-1.5 mb-0 grid list-none gap-0.5 p-0">
@@ -90,8 +126,11 @@ function Row({ row, formatOptions }: { row: DashboardRow; formatOptions?: Format
           </ul>
         )}
       </td>
-      <td className="py-2 pr-2.5 text-right whitespace-nowrap">
-        <Link href={`/organizer/events/${shift.eventId}?shift=${shift.id}`} className={smallButton}>
+      <td className="py-3.5 pr-5 text-right whitespace-nowrap">
+        <Link
+          href={`${organizerEventPath(shift.eventId)}?shift=${shift.id}`}
+          className={secondaryButton}
+        >
           Open
         </Link>
       </td>
@@ -106,60 +145,59 @@ export function DashboardView({
   formatOptions,
 }: DashboardViewProps) {
   return (
-    <section className={card} aria-labelledby="h-dashboard-shifts">
-      <div className="mb-3 flex flex-wrap items-center gap-2.5">
-        <h2 id="h-dashboard-shifts" className={cardTitle}>
-          {includePast ? "All shifts" : "Upcoming shifts"}
-        </h2>
-        <p className="m-0 flex-1 text-xs text-ops-muted">Cancelled shifts are not shown.</p>
-        <Link
-          href={includePast ? "/organizer/dashboard" : "/organizer/dashboard?show=all"}
-          className={smallButton}
-        >
-          {includePast ? "Upcoming only" : "Include past shifts"}
-        </Link>
-      </div>
-      <StaffingStats
-        summary={{ ...dashboard.counts, openSpots: dashboard.openSpots }}
-        conflictCount={dashboard.conflictCount}
-      />
-      {dashboard.rows.length === 0 ? (
-        <p className="rounded-md border border-dashed border-ops-line p-6 text-center text-ops-muted">
-          {includePast ? "No shifts yet." : "No upcoming shifts."}
-        </p>
-      ) : (
-        <div className="relative overflow-x-auto">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-ops-line text-[11px] text-ops-muted">
-                <th scope="col" className="py-1.5 pr-2.5 pl-2.5 font-semibold">
-                  Date
-                </th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
-                  Time
-                </th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
-                  Event
-                </th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
-                  Staffing
-                </th>
-                <th scope="col" className="py-1.5 pr-2.5 font-semibold">
-                  Status
-                </th>
-                <th scope="col" className="py-1.5 font-semibold">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {dashboard.rows.map((row) => (
-                <Row key={row.shift.id} row={row} formatOptions={formatOptions} />
-              ))}
-            </tbody>
-          </table>
+    <div className="flex flex-col gap-6">
+      <Stats dashboard={dashboard} />
+      <section className={`${card} overflow-hidden`} aria-labelledby="h-dashboard-shifts">
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#efefea] px-5 py-4">
+          <h2 id="h-dashboard-shifts" className="m-0 text-[19px] font-semibold">
+            {includePast ? "All shifts" : "Upcoming shifts"}
+          </h2>
+          <p className="m-0 flex-1 text-[13px] text-[#5f5f58]">Cancelled shifts are not shown.</p>
+          <Link
+            href={includePast ? ORGANIZER_DASHBOARD_PATH : `${ORGANIZER_DASHBOARD_PATH}?show=all`}
+            className={secondaryButton}
+          >
+            {includePast ? "Upcoming only" : "Include past shifts"}
+          </Link>
         </div>
-      )}
-    </section>
+        {dashboard.rows.length === 0 ? (
+          <p className="m-0 px-5 py-8 text-center text-[15px] text-[#5f5f58]">
+            {includePast ? "No shifts yet." : "No upcoming shifts."}
+          </p>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="text-xs text-[#5f5f58]">
+                  <th scope="col" className="py-2.5 pr-3 pl-5 font-semibold">
+                    Date
+                  </th>
+                  <th scope="col" className="py-2.5 pr-3 font-semibold">
+                    Time
+                  </th>
+                  <th scope="col" className="py-2.5 pr-3 font-semibold">
+                    Event
+                  </th>
+                  <th scope="col" className="py-2.5 pr-3 font-semibold">
+                    Staffing
+                  </th>
+                  <th scope="col" className="py-2.5 pr-3 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="py-2.5 pr-5 font-semibold">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {dashboard.rows.map((row) => (
+                  <Row key={row.shift.id} row={row} formatOptions={formatOptions} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
