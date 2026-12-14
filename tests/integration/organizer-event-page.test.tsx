@@ -61,6 +61,7 @@ describe("organizer event page", () => {
     // The form's fields render in the browser only; the server renders its card and title.
     expect(html).toContain('aria-labelledby="h-shift"');
     expect(html).toContain(">Add shift<");
+    expect(html).not.toContain("Validation rules");
     expect(html).not.toMatch(/href="[^"]*\?add=1"/);
   });
 
@@ -111,6 +112,7 @@ describe("new event page", () => {
 
     expect(html).toContain(">Create event<");
     expect(html).toContain("Save the event first, then add its shifts.");
+    expect(html).not.toContain("Validation rules");
   });
 });
 
