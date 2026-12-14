@@ -54,6 +54,25 @@ describe("organizer event page", () => {
     expect(editing).toMatch(/data-shift-id="shift-tickets"[^>]*aria-current="true"/);
   });
 
+  it("hides the event details form behind an Edit details button next to the event name", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
+
+    expect(html).toMatch(
+      /<h1[^>]*>Spring Fair<\/h1>[\s\S]*?<button[^>]*aria-expanded="false"[^>]*>Edit details<\/button>/,
+    );
+    expect(html).not.toContain('id="ev-name"');
+    expect(html).not.toContain(">Event details<");
+  });
+
+  it("shows the event's description and link under its name", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("food-drive"));
+
+    expect(html).toContain("Sort and pack donated food");
+    expect(html).toMatch(
+      /<a[^>]*href="https:\/\/example.org\/food-drive"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,
+    );
+  });
+
   it("returns not found for an unknown event", async () => {
     await expect(renderEventPage("missing")).rejects.toThrow("NEXT_NOT_FOUND");
   });

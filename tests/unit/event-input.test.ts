@@ -22,7 +22,13 @@ describe("validateEventInput: valid input", () => {
       validateEventInput(raw({ name: "  Winter Food Drive ", address: " 412 Riverside Ave " })),
     ).toEqual({
       ok: true,
-      value: { name: "Winter Food Drive", category: "COMMUNITY", address: "412 Riverside Ave" },
+      value: {
+        name: "Winter Food Drive",
+        category: "COMMUNITY",
+        address: "412 Riverside Ave",
+        description: null,
+        link: null,
+      },
     });
   });
 
@@ -95,5 +101,64 @@ describe("validateEventInput: rejected input", () => {
       ok: false,
       errors: { name: "Event name is required.", category: "Choose a category." },
     });
+  });
+});
+
+describe("validateEventInput: description and link", () => {
+  it("trims an optional description and stores a blank one as null", () => {
+    expect(
+      validateEventInput(raw({ description: "  Bring gloves.\nWe meet at the gate.  " })),
+    ).toMatchObject({
+      ok: true,
+      value: { description: "Bring gloves.\nWe meet at the gate." },
+    });
+    expect(validateEventInput(raw({ description: "   " }))).toMatchObject({
+      ok: true,
+      value: { description: null },
+    });
+  });
+
+  it("accepts a description of exactly 2000 characters and rejects a longer one", () => {
+    expect(validateEventInput(raw({ description: "x".repeat(2000) })).ok).toBe(true);
+    expect(errorsFor({ description: "x".repeat(2001) }).description).toBe(
+      "Description must be 2000 characters or fewer.",
+    );
+  });
+
+  it("accepts an optional http or https link, trimmed, and stores a blank one as null", () => {
+    expect(validateEventInput(raw({ link: " https://example.org/fair?x=1 " }))).toMatchObject({
+      ok: true,
+      value: { link: "https://example.org/fair?x=1" },
+    });
+    expect(validateEventInput(raw({ link: "http://example.org" }))).toMatchObject({
+      ok: true,
+      value: { link: "http://example.org" },
+    });
+    expect(validateEventInput(raw({ link: "" }))).toMatchObject({
+      ok: true,
+      value: { link: null },
+    });
+  });
+
+  it.each([
+    ["not a URL", "fair info"],
+    ["a javascript: URL", "javascript:alert(1)"],
+    ["a data: URL", "data:text/html,hi"],
+    ["a mailto: URL", "mailto:a@example.org"],
+    ["a URL without a scheme", "example.org/fair"],
+  ])("rejects %s as the link", (_label, link) => {
+    expect(errorsFor({ link }).link).toBe("Enter a link that starts with http:// or https://.");
+  });
+
+  it("rejects a link longer than 500 characters", () => {
+    expect(errorsFor({ link: `https://example.org/${"a".repeat(500)}` }).link).toBe(
+      "Link must be 500 characters or fewer.",
+    );
+  });
+
+  it("rejects a description or link that isn't text", () => {
+    const errors = errorsFor({ description: 5, link: ["https://example.org"] });
+    expect(errors.description).toBe("Description must be text.");
+    expect(errors.link).toBe("Link must be text.");
   });
 });

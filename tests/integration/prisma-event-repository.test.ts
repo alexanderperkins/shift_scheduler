@@ -6,10 +6,27 @@ import {
 } from "@/lib/repositories/prisma-event-repository";
 
 function makeRow(id: string, overrides: Partial<EventRow> = {}): EventRow {
-  return { id, orgId: "org-1", name: id, category: "OTHER", address: null, ...overrides };
+  return {
+    id,
+    orgId: "org-1",
+    name: id,
+    category: "OTHER",
+    address: null,
+    description: null,
+    link: null,
+    ...overrides,
+  };
 }
 
-const eventColumns = { id: true, orgId: true, name: true, category: true, address: true };
+const eventColumns = {
+  id: true,
+  orgId: true,
+  name: true,
+  category: true,
+  address: true,
+  description: true,
+  link: true,
+};
 
 function fakeSource(rows: EventRow[]): EventRowSource & { calls: unknown[] } {
   const calls: unknown[] = [];
@@ -36,7 +53,13 @@ function fakeSource(rows: EventRow[]): EventRowSource & { calls: unknown[] } {
   };
 }
 
-const input = { name: "Gala", category: "FUNDRAISING", address: "1 Main St" } as const;
+const input = {
+  name: "Gala",
+  category: "FUNDRAISING",
+  address: "1 Main St",
+  description: "Dinner and an auction.",
+  link: "https://example.org/gala",
+} as const;
 
 describe("Prisma EventRepository", () => {
   it("lists one org's events by name, then id, selecting only the fields the app needs", async () => {
@@ -70,7 +93,7 @@ describe("Prisma EventRepository", () => {
     expect(created).toEqual({ id: "created", orgId: "org-1", ...input });
   });
 
-  it("updates name, category and address only", async () => {
+  it("updates name, category, address, description and link only", async () => {
     const source = fakeSource([]);
 
     await createPrismaEventRepository(source).update("e1", input);

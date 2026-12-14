@@ -36,6 +36,8 @@ describe("in-memory EventRepository", () => {
       name: "Gala",
       category: "FUNDRAISING",
       address: null,
+      description: "Dinner and an auction.",
+      link: "https://example.org/gala",
     });
 
     expect(created).toEqual({
@@ -44,6 +46,8 @@ describe("in-memory EventRepository", () => {
       name: "Gala",
       category: "FUNDRAISING",
       address: null,
+      description: "Dinner and an auction.",
+      link: "https://example.org/gala",
     });
     expect(await repo.listByOrg("org-1")).toEqual([created]);
   });
@@ -55,6 +59,8 @@ describe("in-memory EventRepository", () => {
       name: "Renamed",
       category: "SPORTS",
       address: "1 Main St",
+      description: null,
+      link: null,
     });
 
     expect(updated).toEqual({
@@ -63,13 +69,21 @@ describe("in-memory EventRepository", () => {
       name: "Renamed",
       category: "SPORTS",
       address: "1 Main St",
+      description: null,
+      link: null,
     });
     expect(await repo.get("e1")).toEqual(updated);
   });
 
   it("rejects an update to an event that does not exist", async () => {
     await expect(
-      repoWith().update("missing", { name: "x", category: "OTHER", address: null }),
+      repoWith().update("missing", {
+        name: "x",
+        category: "OTHER",
+        address: null,
+        description: null,
+        link: null,
+      }),
     ).rejects.toThrow("Event missing not found");
   });
 
