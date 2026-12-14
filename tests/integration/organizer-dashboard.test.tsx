@@ -145,6 +145,32 @@ describe("organizer dashboard (repository fakes)", () => {
     await expect(loadDashboard(deps(null))).resolves.toEqual({ status: "forbidden" });
   });
 
+  it("shows the org named in the URL to someone who manages several orgs", async () => {
+    const twoOrgs: CurrentUser = {
+      ...organizer,
+      memberships: [
+        { orgId: ORG, role: "ORGANIZER" },
+        { orgId: "org-2", role: "ORG_ADMIN" },
+      ],
+    };
+
+    const first = await loadDashboard(deps(twoOrgs));
+    const second = await loadDashboard(deps(twoOrgs), { orgId: "org-2" });
+
+    expect(first.status === "ok" && first.orgId).toBe(ORG);
+    expect(first.status === "ok" && first.managedOrgIds).toEqual([ORG, "org-2"]);
+    expect(second.status === "ok" && second.orgId).toBe("org-2");
+    expect(second.status === "ok" && second.dashboard.rows.map((row) => row.eventName)).toEqual([
+      "Other Org Gala",
+    ]);
+  });
+
+  it("refuses an org in the URL that the user doesn't manage", async () => {
+    await expect(loadDashboard(deps(organizer), { orgId: "org-2" })).resolves.toEqual({
+      status: "forbidden",
+    });
+  });
+
   it("says so when there are no upcoming shifts", async () => {
     const result = await loadDashboard({
       ...deps(organizer),
