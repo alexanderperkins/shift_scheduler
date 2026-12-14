@@ -15,6 +15,9 @@ export const MY_SHIFTS_PATH = "/shifts";
 /** Where a volunteer saves availability (#13, PR #29). */
 export const AVAILABILITY_PATH = "/availability";
 
+/** The organizer console's Members tab: the console org's members and invite links (#20). */
+export const ORGANIZER_MEMBERS_PATH = "/organizer/members";
+
 /** The create-organization flow (#20). */
 export const CREATE_ORG_PATH = "/orgs/new";
 

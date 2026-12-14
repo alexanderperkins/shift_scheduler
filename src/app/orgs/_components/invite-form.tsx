@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { createInviteAction, type InviteState } from "@/app/orgs/actions";
-import { errorBanner, input, label, okBanner, primaryButton } from "@/app/orgs/_components/styles";
+import { banner, input, primaryButton } from "@/app/organizer/_components/styles";
 import { useInBrowser } from "@/app/organizer/_components/use-in-browser";
 import { ROLES as ALL_ROLES } from "@/lib/domain/org-admin";
 import { ROLE_LABELS } from "@/lib/format/role-label";
@@ -24,7 +24,10 @@ export function InviteResult({ state }: { state: InviteState }) {
   const link = inBrowser ? new URL(state.path, window.location.origin).toString() : state.path;
 
   return (
-    <div className={`${okBanner} flex flex-col gap-2`} role="status">
+    <div
+      className="flex flex-col gap-2 rounded-md border border-ops-grn-ink bg-ops-grn px-2.5 py-2 text-[13px] text-ops-grn-ink"
+      role="status"
+    >
       <span>
         Invite link for one {ROLE_LABELS[state.role].toLowerCase()}, valid until{" "}
         {formatShiftDay(state.expiresAt, inBrowser ? {} : SERVER_FORMAT)}. Copy it now: it
@@ -46,12 +49,12 @@ export function InviteForm({ orgId }: { orgId: string }) {
   const [state, action, pending] = useActionState(createInviteAction, INITIAL);
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="orgId" value={orgId} />
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1.5">
-          <span className={label}>Role</span>
-          <select name="role" defaultValue="VOLUNTEER" className={input}>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-ops-muted">Role</span>
+          <select name="role" defaultValue="VOLUNTEER" className={`${input} w-48`}>
             {ROLES.map((role) => (
               <option key={role} value={role}>
                 {ROLE_LABELS[role]}
@@ -64,7 +67,7 @@ export function InviteForm({ orgId }: { orgId: string }) {
         </button>
       </div>
       {state.message && (
-        <p role="alert" className={errorBanner}>
+        <p role="alert" className={`m-0 ${banner}`}>
           {state.message}
         </p>
       )}

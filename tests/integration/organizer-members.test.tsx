@@ -64,7 +64,7 @@ describe("organizer console header", () => {
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
     expect(html).toMatch(/<a[^>]*href="\/organizer\/members"[^>]*>Members<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>.*Event Shift Scheduler/s);
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>[^]*?Event Shift Scheduler/);
   });
 
   it("shows no Members tab to an organizer", async () => {

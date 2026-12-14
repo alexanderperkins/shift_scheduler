@@ -7,9 +7,11 @@ import { signOutAction } from "@/app/signin/actions";
 import { TopNav } from "@/app/organizer/_components/top-nav";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
+import { isOrgAdmin } from "@/lib/domain/org-admin";
 import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
 import { ROLE_LABELS } from "@/lib/format/role-label";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { HOME_PATH } from "@/lib/routes";
 
 // The sidebar and role come from the current user and the database, so never prerender.
 export const dynamic = "force-dynamic";
@@ -45,11 +47,14 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
   return (
     <div className="grid min-h-screen flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] bg-ops-bg font-sans text-sm text-ops-ink md:grid-cols-[240px_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
       <header className="flex min-h-[52px] flex-wrap items-center gap-4 border-b border-side-line bg-side px-4 text-[#e6e9ec] md:col-span-2">
-        <span className="flex items-center gap-2 text-[15px] font-semibold">
+        <Link
+          href={HOME_PATH}
+          className="flex items-center gap-2 text-[15px] font-semibold text-[#e6e9ec] hover:text-white"
+        >
           <span aria-hidden="true" className="size-2.5 rounded-xs bg-alarm" />
           Event Shift Scheduler
-        </span>
-        <TopNav />
+        </Link>
+        <TopNav showMembers={orgId !== null && isOrgAdmin(user, orgId)} />
         <span className="ml-auto flex items-center gap-2 text-[13px] text-side-text">
           <span className="hidden sm:inline">{user?.name ?? "Not signed in"}</span>
           <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
