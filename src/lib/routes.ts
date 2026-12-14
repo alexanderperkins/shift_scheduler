@@ -30,3 +30,6 @@ export function orgAdminPath(orgId: string): string {
 export function orgJoinPath(orgId: string, token: string): string {
   return `${orgAdminPath(orgId)}/join/${encodeURIComponent(token)}`;
 }
+
+/** Open shifts a volunteer can sign up for or withdraw from (#14). */
+export const VOLUNTEER_SHIFTS_PATH = "/volunteer/shifts";

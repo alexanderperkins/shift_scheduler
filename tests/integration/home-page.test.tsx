@@ -217,3 +217,13 @@ describe("SiteNav", () => {
     expect(renderToStaticMarkup(<SiteNav userName="New" />)).toMatch(linkTo(AVAILABILITY_PATH));
   });
 });
+
+describe("home page volunteer link", () => {
+  it("links volunteers to the shifts they can sign up for", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).toMatch(/<a[^>]*href="\/volunteer\/shifts"[^>]*>Volunteer shifts<\/a>/);
+  });
+});

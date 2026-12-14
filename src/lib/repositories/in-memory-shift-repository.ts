@@ -1,5 +1,7 @@
 import { byStartThenId } from "@/lib/domain/conflicts";
 import type { Shift } from "@/lib/domain/shift";
+import { checkSignup } from "@/lib/domain/signup";
+import { checkWithdraw } from "@/lib/domain/withdraw";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 
 function copyShift(shift: Shift): Shift {
@@ -56,6 +58,27 @@ export function createInMemoryShiftRepository(
     },
     async setCancelled(id, cancelled) {
       return replace(id, (shift) => ({ ...shift, cancelled }));
+    },
+    // Check and write run with no await in between, so calls can't interleave: that is the atomic step.
+    async signUp(shiftId, volunteerId, now) {
+      const check = checkSignup([...shifts.values()], volunteerId, shiftId, now);
+      if (check.allowed) {
+        replace(shiftId, (shift) => ({
+          ...shift,
+          assignedVolunteerIds: [...shift.assignedVolunteerIds, volunteerId],
+        }));
+      }
+      return check;
+    },
+    async withdraw(shiftId, volunteerId, now) {
+      const check = checkWithdraw(shifts.get(shiftId) ?? null, volunteerId, now);
+      if (check.allowed) {
+        replace(shiftId, (shift) => ({
+          ...shift,
+          assignedVolunteerIds: shift.assignedVolunteerIds.filter((id) => id !== volunteerId),
+        }));
+      }
+      return check;
     },
   };
 }
