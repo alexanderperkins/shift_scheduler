@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPrismaShiftRepository,
+  type AssignmentTx,
   type ShiftRow,
   type ShiftRowSource,
 } from "@/lib/repositories/prisma-shift-repository";
@@ -19,29 +20,76 @@ function makeRow(id: string, overrides: Partial<ShiftRow> = {}): ShiftRow {
   };
 }
 
-function fakeSource(rows: ShiftRow[]): ShiftRowSource & { calls: unknown[] } {
-  const calls: unknown[] = [];
+type TxLog = [string, ...unknown[]][];
+
+/** A fake transaction client over `rows` and existing user ids. Every call is logged in order. */
+function fakeTx(rows: ShiftRow[], userIds: readonly string[], log: TxLog): AssignmentTx {
   return {
-    calls,
+    async $queryRaw(strings, ...values) {
+      const sql = strings.join("?");
+      log.push(["$queryRaw", sql, values]);
+      const id = values[0];
+      if (sql.includes('"User"')) return userIds.includes(String(id)) ? [{ id }] : [];
+      return rows.some((row) => row.id === id) ? [{ id }] : [];
+    },
     shift: {
+      async findUnique(args) {
+        log.push(["shift.findUnique", args]);
+        return rows.find((row) => row.id === args.where.id) ?? null;
+      },
       async findMany(args) {
+        log.push(["shift.findMany", args]);
+        const { userId } = args.where.assignments.some;
+        return rows.filter((row) => row.assignments.some((a) => a.userId === userId));
+      },
+    },
+    shiftAssignment: {
+      async create(args) {
+        log.push(["shiftAssignment.create", args]);
+        return args.data;
+      },
+      async delete(args) {
+        log.push(["shiftAssignment.delete", args]);
+        return args.where.shiftId_userId;
+      },
+    },
+  };
+}
+
+function fakeSource(
+  rows: ShiftRow[],
+  userIds: readonly string[] = [],
+): ShiftRowSource & { calls: unknown[]; txLog: TxLog; transactions: number } {
+  const calls: unknown[] = [];
+  const txLog: TxLog = [];
+  const source = {
+    calls,
+    txLog,
+    transactions: 0,
+    async $transaction<T>(fn: (tx: AssignmentTx) => Promise<T>): Promise<T> {
+      source.transactions += 1;
+      return fn(fakeTx(rows, userIds, txLog));
+    },
+    shift: {
+      async findMany(args: Parameters<ShiftRowSource["shift"]["findMany"]>[0]) {
         calls.push(args);
         return rows;
       },
-      async findUnique(args) {
+      async findUnique(args: Parameters<ShiftRowSource["shift"]["findUnique"]>[0]) {
         calls.push(args);
         return rows.find((row) => row.id === args.where.id) ?? null;
       },
-      async create(args) {
+      async create(args: Parameters<ShiftRowSource["shift"]["create"]>[0]) {
         calls.push(args);
         return makeRow("created", { ...args.data });
       },
-      async update(args) {
+      async update(args: Parameters<ShiftRowSource["shift"]["update"]>[0]) {
         calls.push(args);
         return makeRow(args.where.id, { ...args.data });
       },
     },
   };
+  return source;
 }
 
 const withAssignments = {
@@ -172,5 +220,121 @@ describe("Prisma ShiftRepository reads and writes", () => {
       { where: { id: "s1" }, data: { cancelled: true }, include: withAssignments },
     ]);
     expect(shift.cancelled).toBe(true);
+  });
+});
+
+describe("Prisma ShiftRepository signUp and withdraw", () => {
+  const NOW = "2026-11-30T00:00:00.000Z";
+  const LOCK_USER = 'SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE';
+  const LOCK_SHIFT = 'SELECT "id" FROM "Shift" WHERE "id" = ? FOR UPDATE';
+  const byStart = [{ start: "asc" }, { id: "asc" }];
+
+  it("locks the volunteer, then the shift, with parameterized SQL before reading, then creates the assignment in one transaction", async () => {
+    const source = fakeSource([makeRow("s1")], ["vol-a"]);
+
+    const result = await createPrismaShiftRepository(source).signUp("s1", "vol-a", NOW);
+
+    expect(result).toEqual({ allowed: true });
+    expect(source.transactions).toBe(1);
+    expect(source.txLog).toEqual([
+      ["$queryRaw", LOCK_USER, ["vol-a"]],
+      ["$queryRaw", LOCK_SHIFT, ["s1"]],
+      ["shift.findUnique", { where: { id: "s1" }, include: withAssignments }],
+      [
+        "shift.findMany",
+        {
+          where: { assignments: { some: { userId: "vol-a" } } },
+          orderBy: byStart,
+          include: withAssignments,
+        },
+      ],
+      ["shiftAssignment.create", { data: { shiftId: "s1", userId: "vol-a" } }],
+    ]);
+  });
+
+  it("checks overlap against the volunteer's other shifts and writes nothing when blocked", async () => {
+    const source = fakeSource(
+      [
+        makeRow("mine", { assignments: [{ userId: "vol-a" }] }),
+        makeRow("new", {
+          start: new Date("2026-12-01T10:00:00.000Z"),
+          end: new Date("2026-12-01T13:00:00.000Z"),
+        }),
+      ],
+      ["vol-a"],
+    );
+
+    const result = await createPrismaShiftRepository(source).signUp("new", "vol-a", NOW);
+
+    expect(result).toEqual({ allowed: false, reason: "overlap", conflictingShiftIds: ["mine"] });
+    expect(source.txLog.map(([name]) => name)).not.toContain("shiftAssignment.create");
+  });
+
+  it("writes nothing when the shift is full", async () => {
+    const source = fakeSource(
+      [makeRow("s1", { maxStaff: 1, assignments: [{ userId: "vol-b" }] })],
+      ["vol-a"],
+    );
+
+    expect(await createPrismaShiftRepository(source).signUp("s1", "vol-a", NOW)).toEqual({
+      allowed: false,
+      reason: "shift-full",
+    });
+    expect(source.txLog.map(([name]) => name)).not.toContain("shiftAssignment.create");
+  });
+
+  it("reports an unknown shift when the shift lock finds no row, without reading further", async () => {
+    const source = fakeSource([], ["vol-a"]);
+
+    expect(await createPrismaShiftRepository(source).signUp("missing", "vol-a", NOW)).toEqual({
+      allowed: false,
+      reason: "unknown-shift",
+    });
+    expect(source.txLog).toEqual([
+      ["$queryRaw", LOCK_USER, ["vol-a"]],
+      ["$queryRaw", LOCK_SHIFT, ["missing"]],
+    ]);
+  });
+
+  it("rejects a volunteer with no user row", async () => {
+    const source = fakeSource([makeRow("s1")], []);
+
+    await expect(createPrismaShiftRepository(source).signUp("s1", "ghost", NOW)).rejects.toThrow(
+      "User ghost not found",
+    );
+  });
+
+  it("withdraws by deleting the assignment after the same locks", async () => {
+    const source = fakeSource([makeRow("s1", { assignments: [{ userId: "vol-a" }] })], ["vol-a"]);
+
+    expect(await createPrismaShiftRepository(source).withdraw("s1", "vol-a", NOW)).toEqual({
+      allowed: true,
+    });
+    expect(source.transactions).toBe(1);
+    expect(source.txLog).toEqual([
+      ["$queryRaw", LOCK_USER, ["vol-a"]],
+      ["$queryRaw", LOCK_SHIFT, ["s1"]],
+      ["shift.findUnique", { where: { id: "s1" }, include: withAssignments }],
+      ["shiftAssignment.delete", { where: { shiftId_userId: { shiftId: "s1", userId: "vol-a" } } }],
+    ]);
+  });
+
+  it("deletes nothing once the shift has started", async () => {
+    const source = fakeSource([makeRow("s1", { assignments: [{ userId: "vol-a" }] })], ["vol-a"]);
+
+    expect(
+      await createPrismaShiftRepository(source).withdraw("s1", "vol-a", "2026-12-01T09:00:00.000Z"),
+    ).toEqual({ allowed: false, reason: "shift-started" });
+    expect(source.txLog.map(([name]) => name)).not.toContain("shiftAssignment.delete");
+  });
+
+  it("reports an unknown shift on withdraw when the shift lock finds no row", async () => {
+    const source = fakeSource([], ["vol-a"]);
+
+    expect(await createPrismaShiftRepository(source).withdraw("missing", "vol-a", NOW)).toEqual({
+      allowed: false,
+      reason: "unknown-shift",
+    });
+    expect(source.txLog).toHaveLength(2);
   });
 });

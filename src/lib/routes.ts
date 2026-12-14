@@ -17,3 +17,6 @@ export const AVAILABILITY_PATH = "/availability";
 
 /** The create-organization flow (#20). The route name is still to be agreed with its owner. */
 export const CREATE_ORG_PATH = "/orgs/new";
+
+/** Open shifts a volunteer can sign up for or withdraw from (#14). */
+export const VOLUNTEER_SHIFTS_PATH = "/volunteer/shifts";

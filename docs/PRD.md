@@ -31,11 +31,18 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 
 ## Volunteer signup rules
 - Signup is blocked if the shift does not exist or is cancelled
+- Signup is blocked once the shift has started (at or after its start time)
 - Signup is blocked if the volunteer is already assigned to the shift
 - Signup is blocked if the shift is full (assigned is at least maxStaff)
 - Signup is blocked if the shift overlaps another non-cancelled shift the volunteer is assigned to, in any event
 - Back-to-back shifts do not block signup
 - Organizer assignment is not blocked; organizers are warned instead (story 3)
+
+## Volunteer withdraw rules
+- A volunteer can withdraw only from a shift they are assigned to
+- Withdrawal is blocked once the shift has started (at or after its start time)
+- Withdrawing from a cancelled shift that has not started is allowed
+- Only a volunteer of the shift's org can sign up or withdraw, and only themselves
 
 ## Out of scope for HW4
 Database, login, and deployment come later in P3.

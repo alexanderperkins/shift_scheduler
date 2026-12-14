@@ -155,3 +155,119 @@ describe("in-memory ShiftRepository writes", () => {
     await expect(repo.setCancelled("missing", true)).rejects.toThrow("Shift missing not found");
   });
 });
+
+describe("in-memory ShiftRepository signUp and withdraw", () => {
+  const NOW = "2026-12-01T00:00:00.000Z";
+  const DAY = "2026-12-05";
+
+  /** A shift on one fixed UTC day, from "HH:MM" times, with no volunteers unless given. */
+  function shiftAt(id: string, start: string, end: string, overrides: Partial<Shift> = {}): Shift {
+    return makeShift(id, `${DAY}T${start}:00.000Z`, {
+      end: `${DAY}T${end}:00.000Z`,
+      assignedVolunteerIds: [],
+      ...overrides,
+    });
+  }
+
+  it("signs a volunteer up and stores the assignment", async () => {
+    const repo = createInMemoryShiftRepository([shiftAt("s1", "13:00", "15:00")]);
+
+    expect(await repo.signUp("s1", "vol-a", NOW)).toEqual({ allowed: true });
+    expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-a"]);
+  });
+
+  it("allows a back-to-back shift", async () => {
+    const repo = createInMemoryShiftRepository([
+      shiftAt("mine", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
+      shiftAt("next", "15:00", "17:00"),
+    ]);
+
+    expect(await repo.signUp("next", "vol-a", NOW)).toEqual({ allowed: true });
+  });
+
+  it.each([
+    [
+      "an overlapping shift",
+      "new",
+      NOW,
+      { allowed: false, reason: "overlap", conflictingShiftIds: ["mine"] },
+    ],
+    ["a full shift", "full", NOW, { allowed: false, reason: "shift-full" }],
+    ["a cancelled shift", "cancelled", NOW, { allowed: false, reason: "shift-cancelled" }],
+    ["a shift they are already on", "mine", NOW, { allowed: false, reason: "already-assigned" }],
+    ["an unknown shift", "missing", NOW, { allowed: false, reason: "unknown-shift" }],
+    [
+      "a shift that has started",
+      "new",
+      `${DAY}T14:00:00.000Z`,
+      { allowed: false, reason: "shift-started" },
+    ],
+  ])("blocks %s and changes nothing", async (_label, shiftId, now, expected) => {
+    const repo = createInMemoryShiftRepository([
+      shiftAt("mine", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
+      shiftAt("new", "14:00", "16:00"),
+      shiftAt("full", "18:00", "19:00", { maxStaff: 1, assignedVolunteerIds: ["vol-b"] }),
+      shiftAt("cancelled", "20:00", "21:00", { cancelled: true }),
+    ]);
+    const before = await repo.listAll();
+
+    expect(await repo.signUp(shiftId, "vol-a", now)).toEqual(expected);
+    expect(await repo.listAll()).toEqual(before);
+  });
+
+  it("lets only one of two simultaneous signups take the last spot", async () => {
+    const repo = createInMemoryShiftRepository([
+      shiftAt("s1", "13:00", "15:00", { maxStaff: 2, assignedVolunteerIds: ["vol-x"] }),
+    ]);
+
+    const results = await Promise.all([
+      repo.signUp("s1", "vol-a", NOW),
+      repo.signUp("s1", "vol-b", NOW),
+    ]);
+
+    expect(results.filter((r) => r.allowed)).toHaveLength(1);
+    expect(results.filter((r) => !r.allowed)).toEqual([{ allowed: false, reason: "shift-full" }]);
+    expect((await repo.get("s1"))?.assignedVolunteerIds).toHaveLength(2);
+  });
+
+  it("lets a volunteer win only one of two overlapping shifts signed up for at once", async () => {
+    const repo = createInMemoryShiftRepository([
+      shiftAt("s1", "13:00", "15:00"),
+      shiftAt("s2", "14:00", "16:00"),
+    ]);
+
+    const results = await Promise.all([
+      repo.signUp("s1", "vol-a", NOW),
+      repo.signUp("s2", "vol-a", NOW),
+    ]);
+
+    expect(results.filter((r) => r.allowed)).toHaveLength(1);
+    const assigned = (await repo.listAll()).filter((s) => s.assignedVolunteerIds.includes("vol-a"));
+    expect(assigned).toHaveLength(1);
+  });
+
+  it("withdraws a volunteer before the shift starts and keeps the others", async () => {
+    const repo = createInMemoryShiftRepository([
+      shiftAt("s1", "13:00", "15:00", { assignedVolunteerIds: ["vol-a", "vol-b"] }),
+    ]);
+
+    expect(await repo.withdraw("s1", "vol-a", NOW)).toEqual({ allowed: true });
+    expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-b"]);
+  });
+
+  it.each([
+    ["once the shift has started", "s1", "vol-a", `${DAY}T13:00:00.000Z`, "shift-started"],
+    ["when the volunteer is not on the shift", "s1", "vol-z", NOW, "not-assigned"],
+    ["for an unknown shift", "missing", "vol-a", NOW, "unknown-shift"],
+  ])(
+    "blocks withdrawing %s and changes nothing",
+    async (_label, shiftId, volunteerId, now, reason) => {
+      const repo = createInMemoryShiftRepository([
+        shiftAt("s1", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
+      ]);
+
+      expect(await repo.withdraw(shiftId, volunteerId, now)).toEqual({ allowed: false, reason });
+      expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-a"]);
+    },
+  );
+});
