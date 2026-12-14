@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { EventForm } from "@/app/organizer/_components/event-form";
+import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
 import { RulesCard } from "@/app/organizer/_components/rules-card";
@@ -40,7 +40,7 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   return (
     <div className="grid content-start gap-4">
       <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
-      <h1 className="m-0 text-[30px] leading-tight font-bold tracking-tight">{event.name}</h1>
+      <EventHeader event={event} />
       <section className={card} aria-labelledby="h-shifts">
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <h2 id="h-shifts" className={cardTitle}>
@@ -55,9 +55,8 @@ export default async function EventPage({ params, searchParams }: EventPageProps
       </section>
       <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 md:grid-cols-2">
         <ShiftForm eventId={event.id} shift={editing} suggestedStart={latestEnd} />
-        <EventForm key={event.id} event={event} />
+        <RulesCard />
       </div>
-      <RulesCard />
     </div>
   );
 }

@@ -25,5 +25,7 @@ export const seedEvents: readonly OrgEvent[] = [
     name: "Food Drive",
     category: "HEALTH",
     address: "Curry Student Center, 346 Huntington Ave, Boston, MA",
+    description: "Sort and pack donated food for local pantries. Closed-toe shoes, please.",
+    link: "https://example.org/food-drive",
   },
 ];

@@ -33,6 +33,8 @@ export function EventForm({ event }: EventFormProps) {
     name: event?.name ?? "",
     category: event?.category ?? "",
     address: event?.address ?? "",
+    description: event?.description ?? "",
+    link: event?.link ?? "",
   };
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<EventInputErrors>({});
@@ -126,6 +128,31 @@ export function EventForm({ event }: EventFormProps) {
               autoComplete="off"
               value={values.address}
               onChange={(e) => set("address", e.target.value)}
+            />
+          )}
+        </Field>
+        <Field id="ev-description" label="Description" optional error={errors.description}>
+          {(props) => (
+            <textarea
+              {...props}
+              className={`${input} h-auto min-h-24 py-2`}
+              rows={4}
+              value={values.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          )}
+        </Field>
+        <Field id="ev-link" label="Link" optional error={errors.link}>
+          {(props) => (
+            <input
+              {...props}
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              className={input}
+              autoComplete="off"
+              value={values.link}
+              onChange={(e) => set("link", e.target.value)}
             />
           )}
         </Field>

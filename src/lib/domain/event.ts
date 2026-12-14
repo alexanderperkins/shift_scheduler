@@ -34,4 +34,8 @@ export type OrgEvent = {
   readonly name: string;
   readonly category: EventCategory;
   readonly address: string | null;
+  /** Optional free text shown under the event name. Missing on fixtures that predate it. */
+  readonly description?: string | null;
+  /** Optional http(s) link to more information, opened in a new tab. */
+  readonly link?: string | null;
 };
