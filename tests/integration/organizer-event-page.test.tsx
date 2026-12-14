@@ -97,12 +97,17 @@ describe("organizer layout", () => {
     expect(html).not.toContain("/organizer/events/spring-fair");
   });
 
-  it("shows who is signed in, with a sign-out button and a link to switch role", async () => {
+  it("shows who is signed in, with a sign-out button", async () => {
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
     expect(html).toContain("Olivia Organizer");
     expect(html).toContain(">Sign out<");
-    expect(html).toMatch(/href="\/signin"[^>]*>Switch role</);
+  });
+
+  it("marks the open event in the events list", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/organizer\/events\/spring-fair"/);
   });
 
   it("shows no data and no sign-out button to a signed-out visitor", async () => {

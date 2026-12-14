@@ -21,11 +21,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("organizer console header", () => {
-  it("links the brand back home and leaves members to the org page", async () => {
+  it("uses the home page's site nav, with the brand linking back home", async () => {
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
-    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>[^]*?Event Shift Scheduler/);
-    expect(html).toMatch(/href="\/organizer\/dashboard"/);
+    expect(html).toMatch(/<nav aria-label="Main"/);
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>[^]*?Shift Scheduler/);
     expect(html).not.toContain('href="/organizer/members"');
+  });
+
+  it("uses the home page's light theme instead of the dark ops header and sidebar", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toContain("home-theme");
+    expect(html).toContain("bg-[#f6f6f3]");
+    expect(html).not.toMatch(/\bbg-side\b/);
+  });
+
+  it("links back to the dashboard", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard"[^>]*>[^<]*Dashboard/);
   });
 });
