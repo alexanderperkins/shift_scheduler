@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/signin/actions";
-import { HOME_PATH, MY_SHIFTS_PATH, ORGANIZER_DASHBOARD_PATH } from "@/lib/routes";
+import {
+  AVAILABILITY_PATH,
+  HOME_PATH,
+  MY_SHIFTS_PATH,
+  ORGANIZER_DASHBOARD_PATH,
+} from "@/lib/routes";
 
 type SiteNavProps = {
   userName: string;
@@ -49,6 +54,9 @@ export function SiteNav({ userName, managesAnyOrg }: SiteNavProps) {
           </Link>
           <Link href={MY_SHIFTS_PATH} className={linkClass}>
             My shifts
+          </Link>
+          <Link href={AVAILABILITY_PATH} className={linkClass}>
+            My availability
           </Link>
           {managesAnyOrg && (
             <Link href={ORGANIZER_DASHBOARD_PATH} className={linkClass}>

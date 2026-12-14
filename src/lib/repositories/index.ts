@@ -1,7 +1,10 @@
 import { getPrismaClient } from "@/lib/db/prisma";
+import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
+import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import {
   createInMemoryOrgRepository,
@@ -12,6 +15,7 @@ import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-
 import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { seedAvailability } from "@/lib/repositories/seed-availability";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
 import { seedInvites } from "@/lib/repositories/seed-invites";
@@ -20,6 +24,7 @@ import { seedUserRecords } from "@/lib/repositories/seed-users";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
+export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { OrgRepository } from "@/lib/repositories/org-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
@@ -29,6 +34,7 @@ export type { UserRepository } from "@/lib/repositories/user-repository";
 const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
+  availabilityRepository?: AvailabilityRepository;
   userRepository?: UserRepository;
   orgRepository?: OrgRepository;
   inMemoryOrgRepository?: InMemoryOrgRepository;
@@ -77,4 +83,12 @@ export function getEventRepository(): EventRepository {
     ? createPrismaEventRepository(getPrismaClient())
     : createInMemoryEventRepository(seedEvents);
   return cache.eventRepository;
+}
+
+/** The app's availability repository, chosen the same way as the shift repository. */
+export function getAvailabilityRepository(): AvailabilityRepository {
+  cache.availabilityRepository ??= process.env.DATABASE_URL
+    ? createPrismaAvailabilityRepository(getPrismaClient())
+    : createInMemoryAvailabilityRepository(seedAvailability);
+  return cache.availabilityRepository;
 }

@@ -27,6 +27,25 @@ describe("in-memory UserRepository", () => {
     ).toBeNull();
   });
 
+  it("lists the ids of an org's volunteers only, not its organizers or other orgs' volunteers", async () => {
+    const repo = createInMemoryUserRepository([
+      { id: "v2", name: "V2", memberships: [{ orgId: "org-1", role: "VOLUNTEER" }] },
+      { id: "o1", name: "O1", memberships: [{ orgId: "org-1", role: "ORGANIZER" }] },
+      { id: "x1", name: "X1", memberships: [{ orgId: "org-2", role: "VOLUNTEER" }] },
+      {
+        id: "v1",
+        name: "V1",
+        memberships: [
+          { orgId: "org-2", role: "ORGANIZER" },
+          { orgId: "org-1", role: "VOLUNTEER" },
+        ],
+      },
+    ]);
+
+    expect(await repo.listVolunteerIds("org-1")).toEqual(["v1", "v2"]);
+    expect(await repo.listVolunteerIds("no-org")).toEqual([]);
+  });
+
   it("has every demo account, with the name and role it is offered under", async () => {
     const repo = createInMemoryUserRepository(seedUserRecords);
 
@@ -47,6 +66,12 @@ function fakeSource(rows: UserRow[]): UserRowSource & { calls: unknown[] } {
       async findUnique(args) {
         calls.push(args);
         return rows.find((row) => row.id === args.where.id) ?? null;
+      },
+    },
+    membership: {
+      async findMany(args) {
+        calls.push(args);
+        return [{ userId: "v1" }, { userId: "v2" }];
       },
     },
   };
@@ -88,5 +113,21 @@ describe("Prisma UserRepository", () => {
 
   it("returns null when there is no such user", async () => {
     expect(await createPrismaUserRepository(fakeSource([])).findCurrentUser("nobody")).toBeNull();
+  });
+
+  it("lists an org's volunteer ids from VOLUNTEER memberships of that org", async () => {
+    const source = fakeSource([]);
+
+    expect(await createPrismaUserRepository(source).listVolunteerIds("org-1")).toEqual([
+      "v1",
+      "v2",
+    ]);
+    expect(source.calls).toEqual([
+      {
+        where: { orgId: "org-1", role: "VOLUNTEER" },
+        orderBy: { userId: "asc" },
+        select: { userId: true },
+      },
+    ]);
   });
 });
