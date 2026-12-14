@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardView } from "@/app/organizer/_components/dashboard-view";
 import type { OrgEvent } from "@/lib/domain/event";
 import type { CurrentUser } from "@/lib/domain/permissions";
@@ -7,6 +7,11 @@ import type { Shift } from "@/lib/domain/shift";
 import { loadDashboard, type DashboardDeps } from "@/lib/organizer/dashboard-service";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
+
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
+// The layout's sign-out button imports Auth.js, which can't load under Vitest.
+vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/organizer/dashboard",
@@ -19,6 +24,10 @@ const { default: DashboardPage } = await import("@/app/organizer/dashboard/page"
 const { default: OrganizerLayout } = await import("@/app/organizer/layout");
 const { default: OrganizerPage } = await import("@/app/organizer/page");
 
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "");
+  getSessionUserId.mockResolvedValue("user-organizer");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 const ORG = "org-1";
@@ -30,11 +39,15 @@ const organizer: CurrentUser = {
   id: "u-org",
   name: "Olivia",
   memberships: [{ orgId: ORG, role: "ORGANIZER" }],
+  orgId: ORG,
+  role: "ORGANIZER",
 };
 const volunteer: CurrentUser = {
   id: "vol-a",
   name: "Ana",
   memberships: [{ orgId: ORG, role: "VOLUNTEER" }],
+  orgId: ORG,
+  role: "VOLUNTEER",
 };
 
 const events: OrgEvent[] = [
@@ -160,7 +173,7 @@ describe("dashboard page", () => {
   });
 
   it("shows no shift data to a volunteer", async () => {
-    vi.stubEnv("DEMO_USER_ROLE", "VOLUNTEER");
+    getSessionUserId.mockResolvedValue("vol-ana");
 
     const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
 
