@@ -1,0 +1,118 @@
+import { sortMembers, type InviteRecord } from "@/lib/domain/org-admin";
+import {
+  toCurrentUser,
+  type Membership,
+  type Role,
+  type UserRecord,
+} from "@/lib/domain/permissions";
+import type { OrgRepository, OrgSummary } from "@/lib/repositories/org-repository";
+import type { UserRepository } from "@/lib/repositories/user-repository";
+
+/** The in-memory repository also hands out a user's memberships, so the user repository can read them. */
+export type InMemoryOrgRepository = OrgRepository & {
+  membershipsOf(userId: string): Membership[];
+};
+
+type StoredInvite = InviteRecord & { readonly tokenHash: string };
+
+const UNNAMED = "Unnamed user";
+
+/**
+ * Orgs, memberships and invites in memory, for tests and no-database runs.
+ * Memberships start from the seed users' and live here from then on.
+ */
+export function createInMemoryOrgRepository(
+  seedOrgs: readonly OrgSummary[],
+  seedUsers: readonly UserRecord[],
+): InMemoryOrgRepository {
+  const orgs = new Map(seedOrgs.map((org) => [org.id, org]));
+  const names = new Map(seedUsers.map((user) => [user.id, user.name ?? UNNAMED]));
+  // Keyed by `${orgId}/${userId}`.
+  const memberships = new Map<string, { orgId: string; userId: string; role: Role }>();
+  const invites = new Map<string, StoredInvite>();
+  let nextId = 1;
+
+  const key = (orgId: string, userId: string) => `${orgId}/${userId}`;
+  const addMember = (orgId: string, userId: string, role: Role) =>
+    memberships.set(key(orgId, userId), { orgId, userId, role });
+
+  for (const user of seedUsers) {
+    for (const m of user.memberships) addMember(m.orgId, user.id, m.role);
+  }
+
+  function toRecord({ tokenHash: _tokenHash, ...invite }: StoredInvite): InviteRecord {
+    return invite;
+  }
+
+  return {
+    async slugExists(slug) {
+      return [...orgs.values()].some((org) => org.slug === slug);
+    },
+    async createWithAdmin(input, adminUserId) {
+      const org = { id: `org-${nextId++}`, name: input.name, slug: input.slug };
+      orgs.set(org.id, org);
+      addMember(org.id, adminUserId, "ORG_ADMIN");
+      return org;
+    },
+    async get(orgId) {
+      return orgs.get(orgId) ?? null;
+    },
+    async listMembers(orgId) {
+      const members = [...memberships.values()]
+        .filter((m) => m.orgId === orgId)
+        .map((m) => ({ userId: m.userId, name: names.get(m.userId) ?? UNNAMED, role: m.role }));
+      return sortMembers(members);
+    },
+    async setRole(orgId, userId, role) {
+      if (memberships.has(key(orgId, userId))) addMember(orgId, userId, role);
+    },
+    async removeMember(orgId, userId) {
+      memberships.delete(key(orgId, userId));
+    },
+    async createInvite({ createdById: _createdById, ...input }) {
+      const invite: StoredInvite = { id: `invite-${nextId++}`, ...input, usedAt: null };
+      invites.set(invite.id, invite);
+      return toRecord(invite);
+    },
+    async findInviteByTokenHash(tokenHash) {
+      const invite = [...invites.values()].find((i) => i.tokenHash === tokenHash);
+      return invite ? toRecord(invite) : null;
+    },
+    async listOpenInvites(orgId, now) {
+      return [...invites.values()]
+        .filter(
+          (i) => i.orgId === orgId && i.usedAt === null && Date.parse(i.expiresAt) > now.getTime(),
+        )
+        .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt))
+        .map(toRecord);
+    },
+    async redeemInvite(inviteId, userId, now) {
+      const invite = invites.get(inviteId);
+      if (!invite || invite.usedAt !== null) return false;
+      invites.set(inviteId, { ...invite, usedAt: now.toISOString() });
+      addMember(invite.orgId, userId, invite.role);
+      return true;
+    },
+    membershipsOf(userId) {
+      return [...memberships.values()]
+        .filter((m) => m.userId === userId)
+        .map(({ orgId, role }) => ({ orgId, role }));
+    },
+  };
+}
+
+/**
+ * Wraps the in-memory user repository so memberships come from the org repository,
+ * and orgs created or joined without a database show up for the signed-in user.
+ */
+export function withInMemoryMemberships(
+  users: UserRepository,
+  orgs: InMemoryOrgRepository,
+): UserRepository {
+  return {
+    async findCurrentUser(id) {
+      const user = await users.findCurrentUser(id);
+      return user ? toCurrentUser({ ...user, memberships: orgs.membershipsOf(id) }) : null;
+    },
+  };
+}

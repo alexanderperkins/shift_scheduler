@@ -48,7 +48,7 @@ describe("in-memory OrgRepository", () => {
     expect(await newRepo().get("missing")).toBeNull();
   });
 
-  it("lists members admins first, then by name", async () => {
+  it("lists members by role (admins, organizers, volunteers), then by name", async () => {
     const repo = newRepo();
     await repo.setRole("org-a", "u-vol", "ORGANIZER");
 

@@ -1,5 +1,5 @@
 import type { FieldErrors } from "@/lib/domain/field-parsing";
-import type { Role } from "@/lib/domain/permissions";
+import type { CurrentUser, Role } from "@/lib/domain/permissions";
 
 // Org admin rules (issue #20): creating an org, checking invite links, and keeping at least one admin.
 // Pure functions: no I/O, no clock (callers pass `now`).
@@ -107,4 +107,21 @@ export function checkMemberChange(
   if (target.role !== "ORG_ADMIN" || newRole === "ORG_ADMIN") return "ok";
   const admins = members.filter((m) => m.role === "ORG_ADMIN").length;
   return admins > 1 ? "ok" : "last-admin";
+}
+
+/** True when `user` is an org admin of `orgId`. Signed-out visitors (null) never are. */
+export function isOrgAdmin(user: CurrentUser | null, orgId: string): boolean {
+  return user?.memberships.some((m) => m.orgId === orgId && m.role === "ORG_ADMIN") ?? false;
+}
+
+const ROLE_ORDER: Readonly<Record<Role, number>> = { ORG_ADMIN: 0, ORGANIZER: 1, VOLUNTEER: 2 };
+
+/** Members admins first, then organizers, then volunteers, each by name and then id. Returns a new array. */
+export function sortMembers(members: readonly OrgMember[]): OrgMember[] {
+  return [...members].sort(
+    (a, b) =>
+      ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
+      a.name.localeCompare(b.name) ||
+      a.userId.localeCompare(b.userId),
+  );
 }

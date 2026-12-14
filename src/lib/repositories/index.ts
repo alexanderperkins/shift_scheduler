@@ -3,16 +3,24 @@ import type { EventRepository } from "@/lib/repositories/event-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
+import {
+  createInMemoryOrgRepository,
+  withInMemoryMemberships,
+  type InMemoryOrgRepository,
+} from "@/lib/repositories/in-memory-org-repository";
 import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-repository";
+import type { OrgRepository } from "@/lib/repositories/org-repository";
+import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
-import { seedEvents } from "@/lib/repositories/seed-events";
+import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
 import { seedUserRecords } from "@/lib/repositories/seed-users";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
 export type { EventRepository } from "@/lib/repositories/event-repository";
+export type { OrgRepository } from "@/lib/repositories/org-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
 export type { UserRepository } from "@/lib/repositories/user-repository";
 
@@ -21,6 +29,8 @@ const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
   userRepository?: UserRepository;
+  orgRepository?: OrgRepository;
+  inMemoryOrgRepository?: InMemoryOrgRepository;
 };
 
 /**
@@ -38,8 +48,22 @@ export function getShiftRepository(): ShiftRepository {
 export function getUserRepository(): UserRepository {
   cache.userRepository ??= process.env.DATABASE_URL
     ? createPrismaUserRepository(getPrismaClient())
-    : createInMemoryUserRepository(seedUserRecords);
+    : withInMemoryMemberships(createInMemoryUserRepository(seedUserRecords), inMemoryOrgs());
   return cache.userRepository;
+}
+
+/** Without a database, orgs and memberships live in one in-memory store that the user repository also reads. */
+function inMemoryOrgs(): InMemoryOrgRepository {
+  cache.inMemoryOrgRepository ??= createInMemoryOrgRepository([DEMO_ORG], seedUserRecords);
+  return cache.inMemoryOrgRepository;
+}
+
+/** The app's org repository (orgs, memberships, invites; issue #20), chosen the same way as the shift repository. */
+export function getOrgRepository(): OrgRepository {
+  cache.orgRepository ??= process.env.DATABASE_URL
+    ? createPrismaOrgRepository(getPrismaClient())
+    : inMemoryOrgs();
+  return cache.orgRepository;
 }
 
 /** The app's event repository, chosen the same way as the shift repository. */

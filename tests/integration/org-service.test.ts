@@ -259,7 +259,7 @@ describe("loadOrgAdmin", () => {
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
     expect(result.org).toEqual({ id: "org-a", name: "Org A", slug: "org-a" });
-    expect(result.members.map((m) => m.userId)).toEqual(["u-admin", "u-vol", "u-org"]);
+    expect(result.members.map((m) => m.userId)).toEqual(["u-admin", "u-org", "u-vol"]);
     expect(result.invites).toEqual([
       expect.objectContaining({ role: "VOLUNTEER", expiresAt: "2026-12-21T12:00:00.000Z" }),
     ]);

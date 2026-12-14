@@ -1,5 +1,6 @@
 // Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
-// Feature tables (Availability, Signup, CheckIn, DraftRun) are added by their own issues; Auth.js tables came with #11.
+// Feature tables (Availability, Signup, CheckIn, DraftRun) are added by their own issues; Auth.js tables came with #11,
+// and Invite with #20.
 // Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
 
 generator client {
@@ -104,6 +105,7 @@ model Org {
 
   memberships Membership[]
   events      Event[]
+  invites     Invite[]
 }
 
 /// A user's role in one org. A user can belong to several orgs with a different role in each.
@@ -169,4 +171,22 @@ model ShiftAssignment {
 
   @@id([shiftId, userId])
   @@index([userId])
+}
+
+/// A single-use invite link to join an org with a role (issue #20). Only a SHA-256 hash of the link's token is stored.
+/// createdById and usedById are plain user ids, not relations, so the shared User model stays unchanged.
+model Invite {
+  id          String    @id @default(cuid())
+  orgId       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  usedAt      DateTime? @db.Timestamptz(3)
+  usedById    String?
+  createdById String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  org Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, expiresAt])
 }
