@@ -51,7 +51,7 @@ describe("sign-in page", () => {
     );
 
     const offSite = await render({ callbackUrl: "https://evil.example" });
-    expect(offSite).toContain('name="callbackUrl" value="/organizer"');
+    expect(offSite).toContain('name="callbackUrl" value="/"');
     expect(offSite).not.toContain("evil.example");
   });
 
@@ -88,13 +88,13 @@ describe("sign-in actions", () => {
   it("never redirects off-site after sign-in", async () => {
     await signInAsDemoAction(form({ userId: "vol-ana", callbackUrl: "//evil.example" }));
 
-    expect(signIn).toHaveBeenCalledWith("demo", { userId: "vol-ana", redirectTo: "/organizer" });
+    expect(signIn).toHaveBeenCalledWith("demo", { userId: "vol-ana", redirectTo: "/" });
   });
 
   it("starts GitHub sign-in with a safe callback url", async () => {
     await signInWithGitHubAction(form({ callbackUrl: "https://evil.example" }));
 
-    expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/organizer" });
+    expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
   });
 
   it("signs out back to the sign-in page", async () => {

@@ -47,7 +47,7 @@ describe("safeCallbackUrl", () => {
     ["a relative path", "organizer"],
     ["a repeated query parameter", ["/organizer", "/shifts"]],
     ["a number", 42],
-  ])("falls back to /organizer when the callback is %s", (_label, input) => {
-    expect(safeCallbackUrl(input)).toBe("/organizer");
+  ])("falls back to the home page when the callback is %s", (_label, input) => {
+    expect(safeCallbackUrl(input)).toBe("/");
   });
 });

@@ -1,5 +1,5 @@
 /** Where signed-in users land when there is no (safe) callback URL. */
-export const DEFAULT_CALLBACK_URL = "/organizer";
+export const DEFAULT_CALLBACK_URL = "/";
 
 /** Pages that need a signed-in user. The proxy only checks sign-in; roles are checked on the server. */
 const PROTECTED_PREFIXES = ["/organizer"];
