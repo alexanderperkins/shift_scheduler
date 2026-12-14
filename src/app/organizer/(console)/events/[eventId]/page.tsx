@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConsoleFrame, loadConsoleEvents } from "@/app/organizer/_components/console-frame";
 import { DraftPanel } from "@/app/organizer/_components/draft-panel";
+import { VolunteersPanel } from "@/app/organizer/_components/volunteers-panel";
 import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
@@ -9,11 +10,13 @@ import { ShiftForm } from "@/app/organizer/_components/shift-form";
 import { StaffingStats } from "@/app/organizer/_components/staffing-stats";
 import { card, cardTitle, primaryButton } from "@/app/organizer/_components/styles";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { staffingAfterDraft } from "@/lib/domain/invitation";
 import { canManageEvents } from "@/lib/domain/permissions";
 import { summarizeStaffing } from "@/lib/domain/staffing-summary";
 import {
   getDraftRunRepository,
   getEventRepository,
+  getInvitationRepository,
   getOrgRepository,
   getShiftRepository,
 } from "@/lib/repositories";
@@ -35,13 +38,19 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const [shifts, run, members, navEvents] = await Promise.all([
+  const [shifts, run, members, navEvents, pending] = await Promise.all([
     getShiftRepository().listByEvent(event.id),
     getDraftRunRepository().latestForEvent(event.id),
     getOrgRepository().listMembers(event.orgId),
     loadConsoleEvents(event.orgId),
+    getInvitationRepository().listPending(),
   ]);
   const names = new Map(members.map((m) => [m.userId, m.name]));
+  const volunteers = members
+    .filter((m) => m.role === "VOLUNTEER")
+    .map((m) => ({ id: m.userId, name: m.name }));
+  const shiftIds = new Set(shifts.map((s) => s.id));
+  const invitations = pending.filter((i) => shiftIds.has(i.shiftId));
   const editingId = typeof query.shift === "string" ? query.shift : undefined;
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
   const latestEnd = shifts
@@ -80,7 +89,20 @@ export default async function EventPage({ params, searchParams }: EventPageProps
           <StaffingStats summary={summarizeStaffing(shifts)} />
           <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
         </section>
-        <DraftPanel eventId={event.id} run={run} shifts={shifts} names={names} />
+        <DraftPanel
+          eventId={event.id}
+          run={run}
+          shifts={shifts}
+          names={names}
+          volunteers={volunteers}
+          staffing={staffingAfterDraft(shifts, invitations, run?.accepted ?? [])}
+        />
+        <VolunteersPanel
+          shifts={shifts}
+          invitations={invitations}
+          names={names}
+          volunteers={volunteers}
+        />
         {formOpen && (
           <div className="max-w-xl">
             <ShiftForm

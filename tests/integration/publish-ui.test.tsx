@@ -69,7 +69,7 @@ describe("review, publish and answer (issue #17)", () => {
     const html = await renderEventPage();
     expect(html).toContain("Publish");
     expect(html).toMatch(/<select[^>]*name="replaceWith"/);
-    expect(html).not.toContain("Kim → ");
+    expect(html).not.toMatch(/Kim<\/span> → /);
     expect(html).toMatch(/Covered|Understaffed/);
   });
 
@@ -159,6 +159,7 @@ describe("SiteNav bell", () => {
   it("links to the notifications page", () => {
     const html = renderToStaticMarkup(<SiteNav userName="Ana" />);
 
-    expect(html).toMatch(/<a[^>]*href="\/notifications"[^>]*aria-label="Notifications"/);
+    const bell = /<a [^>]*aria-label="Notifications"[^>]*>/.exec(html)?.[0];
+    expect(bell).toContain('href="/notifications"');
   });
 });
