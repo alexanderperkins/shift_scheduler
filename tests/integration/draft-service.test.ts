@@ -8,6 +8,7 @@ import { draftSchedule, loadLatestDraft, type DraftDeps } from "@/lib/organizer/
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
 import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
+import type { ShiftInvitation } from "@/lib/domain/invitation";
 import {
   createInMemoryOrgRepository,
   withInMemoryMemberships,
@@ -67,7 +68,11 @@ function fakeAgent(proposed = PROPOSED) {
   return { agent, seen };
 }
 
-function makeDeps(user: CurrentUser | null, agent: DraftAgent = fakeAgent().agent) {
+function makeDeps(
+  user: CurrentUser | null,
+  agent: DraftAgent = fakeAgent().agent,
+  pending: ShiftInvitation[] = [],
+) {
   const orgs = createInMemoryOrgRepository([DEMO_ORG], seedUserRecords, []);
   let n = 0;
   const deps: DraftDeps = {
@@ -79,12 +84,36 @@ function makeDeps(user: CurrentUser | null, agent: DraftAgent = fakeAgent().agen
     availability: createInMemoryAvailabilityRepository(AVAILABILITY),
     drafts: createInMemoryDraftRunRepository({ newId: () => `run-${++n}` }),
     agent,
+    invitations: { listPending: async () => pending },
     now: () => NOW,
   };
   return deps;
 }
 
 describe("draftSchedule", () => {
+  it("treats pending invitations as taken spots (#17)", async () => {
+    const pending: ShiftInvitation = {
+      id: "inv-1",
+      shiftId: "packing",
+      volunteerId: "vol-ana",
+      invitedById: "user-organizer",
+      status: "pending",
+      createdAt: NOW.toISOString(),
+      respondedAt: null,
+    };
+    const { agent, seen } = fakeAgent();
+    const result = await draftSchedule(makeDeps(organizer(), agent, [pending]), "food-drive");
+
+    expect(seen[0].shifts.find((s) => s.id === "packing")?.assignedVolunteerIds).toEqual([
+      "vol-ana",
+    ]);
+    expect(result.status === "saved" && result.run.rejected[0]).toMatchObject({
+      shiftId: "packing",
+      volunteerId: "vol-ana",
+      rejection: "already-invited",
+    });
+  });
+
   it("drafts with org-scoped data, validates every proposal and saves the run", async () => {
     const { agent, seen } = fakeAgent();
     const deps = makeDeps(organizer(), agent);
