@@ -57,3 +57,9 @@ id, volunteerId, shiftId, checkIn, checkOut, confirmed
 - Overlapping or duplicate records for the same volunteer are merged, so time is never counted twice
 - A confirmed record counts even if the volunteer is not assigned to the shift
 - The total is whole minutes, rounded down once on the total
+
+## Availability rules
+- A volunteer sets availability windows: a start and an end in UTC, half-open [start, end)
+- A volunteer is available for a shift only if their windows cover the whole shift; a partial overlap or a back-to-back window does not count
+- Windows that overlap or touch count as one window; adding one that overlaps or touches stored windows merges them into one
+- A volunteer can only read, add and remove their own windows

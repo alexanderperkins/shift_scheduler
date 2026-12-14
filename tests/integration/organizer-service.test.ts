@@ -46,7 +46,7 @@ const validShift = {
 const validEvent = { name: "Park Cleanup", category: "ENVIRONMENT", address: "" };
 
 function userWithRole(role: Role, orgId = ORG): CurrentUser {
-  return { id: "u1", name: "Test User", memberships: [{ orgId, role }] };
+  return { id: "u1", name: "Test User", memberships: [{ orgId, role }], orgId, role };
 }
 
 function setup(user: CurrentUser | null = userWithRole("ORGANIZER")): OrganizerDeps {

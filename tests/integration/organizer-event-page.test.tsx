@@ -1,5 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
+// The layout's sign-out button imports Auth.js, which can't load under Vitest.
+vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -16,6 +21,10 @@ const { default: EventPage } = await import("@/app/organizer/events/[eventId]/pa
 const { default: NewEventPage } = await import("@/app/organizer/events/new/page");
 const { default: OrganizerLayout } = await import("@/app/organizer/layout");
 
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "");
+  getSessionUserId.mockResolvedValue("user-organizer");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 function renderEventPage(eventId: string, shift?: string) {
@@ -50,7 +59,7 @@ describe("organizer event page", () => {
   });
 
   it("shows no event data to a volunteer", async () => {
-    vi.stubEnv("DEMO_USER_ROLE", "VOLUNTEER");
+    getSessionUserId.mockResolvedValue("vol-ana");
 
     const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
@@ -79,12 +88,30 @@ describe("organizer layout", () => {
   });
 
   it("tells a volunteer they need organizer access instead of rendering the page", async () => {
-    vi.stubEnv("DEMO_USER_ROLE", "VOLUNTEER");
+    getSessionUserId.mockResolvedValue("vol-ana");
 
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
     expect(html).toContain("You don&#x27;t have access");
     expect(html).not.toContain("child");
     expect(html).not.toContain("/organizer/events/spring-fair");
+  });
+
+  it("shows who is signed in, with a sign-out button and a link to switch role", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toContain("Olivia Organizer");
+    expect(html).toContain(">Sign out<");
+    expect(html).toMatch(/href="\/signin"[^>]*>Switch role</);
+  });
+
+  it("shows no data and no sign-out button to a signed-out visitor", async () => {
+    getSessionUserId.mockResolvedValue(null);
+
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toContain("You don&#x27;t have access");
+    expect(html).not.toContain("child");
+    expect(html).not.toContain(">Sign out<");
   });
 });

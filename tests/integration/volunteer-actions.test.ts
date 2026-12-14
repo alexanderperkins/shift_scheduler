@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { organizer, volunteer } from "../helpers/users";
 
-// Mock the module rather than DEMO_USER_ROLE: #11 replaces getCurrentUser's internals.
+// Sign users in by mocking getCurrentUser, so tests don't depend on Auth.js or the user repository.
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: vi.fn() }));
 const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath }));
@@ -20,7 +20,7 @@ const assigned = async (id: string) => (await getShiftRepository().get(id))?.ass
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
-  // The seed shifts are on 2026-12-05/06; pin the clock before them.
+  // The seed shifts are on 2027-04-17/18; pin the clock before them.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
   vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-eli"));
