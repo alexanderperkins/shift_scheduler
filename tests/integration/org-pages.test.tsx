@@ -75,14 +75,22 @@ describe("create organization page (/orgs/new)", () => {
   });
 });
 
-describe("org admin page (/orgs/[orgId])", () => {
-  it("lists members with their roles, the invite form and open invites", async () => {
-    await storeInvite("open-1", { role: "VOLUNTEER" });
-    const html = renderToStaticMarkup(await adminPage("org-demo"));
+describe("org admin page (/orgs/[orgId]) for an org outside the organizer console", () => {
+  /** A second org Avery administers; the console shows her first one (the demo org), so this page renders. */
+  async function secondOrg() {
+    return getOrgRepository().createWithAdmin(
+      { name: "Harbor Cleanup", slug: "harbor" },
+      "user-admin",
+    );
+  }
 
-    expect(html).toContain("Northeastern Volunteer Club");
+  it("lists members with their roles, the invite form and open invites", async () => {
+    const org = await secondOrg();
+    await storeInvite("open-1", { orgId: org.id, role: "VOLUNTEER" });
+    const html = renderToStaticMarkup(await adminPage(org.id));
+
+    expect(html).toContain("Harbor Cleanup");
     expect(html).toContain("Avery Admin");
-    expect(html).toContain("Olivia Organizer");
     expect(html).toMatch(/<select[^>]*name="role"/);
     expect(html).toContain("Create invite link");
     expect(html).toContain("Expires Mon, Dec 21");
@@ -90,12 +98,14 @@ describe("org admin page (/orgs/[orgId])", () => {
   });
 
   it("shows a notice from the last member change", async () => {
-    const html = renderToStaticMarkup(await adminPage("org-demo", "last-admin"));
+    const org = await secondOrg();
+    const html = renderToStaticMarkup(await adminPage(org.id, "last-admin"));
     expect(html).toContain("An organization needs at least one org admin");
   });
 
   it("ignores an unknown notice", async () => {
-    const html = renderToStaticMarkup(await adminPage("org-demo", "<b>hi</b>"));
+    const org = await secondOrg();
+    const html = renderToStaticMarkup(await adminPage(org.id, "<b>hi</b>"));
     expect(html).not.toContain("hi</b>");
   });
 
