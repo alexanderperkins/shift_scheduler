@@ -116,5 +116,12 @@ export function withInMemoryMemberships(
       const user = await users.findCurrentUser(id);
       return user ? toCurrentUser({ ...user, memberships: orgs.membershipsOf(id) }) : null;
     },
+    async listVolunteerIds(orgId) {
+      const members = await orgs.listMembers(orgId);
+      return members
+        .filter((m) => m.role === "VOLUNTEER")
+        .map((m) => m.userId)
+        .sort();
+    },
   };
 }
