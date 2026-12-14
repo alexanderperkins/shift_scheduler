@@ -4,8 +4,9 @@ import {
   type AvailabilityInputErrors,
   type AvailabilityInputRaw,
 } from "@/lib/domain/availability-input";
-import { canVolunteer, type CurrentUser } from "@/lib/domain/permissions";
+import { canManageEvents, canVolunteer, type CurrentUser } from "@/lib/domain/permissions";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+import type { UserRepository } from "@/lib/repositories/user-repository";
 
 /** Everything the availability calls need, injected so tests can pass an in-memory repository. */
 export type AvailabilityDeps = {
@@ -24,6 +25,15 @@ export type ListAvailabilityResult =
 export type AddAvailabilityResult =
   | { readonly status: "saved"; readonly id: string; readonly mergedCount: number }
   | { readonly status: "invalid"; readonly errors: AvailabilityInputErrors }
+  | { readonly status: "forbidden" };
+
+/** For reading one org's availability: also needs to know who volunteers in that org. */
+export type OrgAvailabilityDeps = AvailabilityDeps & {
+  readonly users: Pick<UserRepository, "listVolunteerIds">;
+};
+
+export type OrgAvailabilityResult =
+  | { readonly status: "ok"; readonly windows: readonly Availability[] }
   | { readonly status: "forbidden" };
 
 export type RemoveAvailabilityResult =
@@ -81,4 +91,18 @@ export async function removeAvailability(
   if (me === null) return FORBIDDEN;
   if (typeof id !== "string") return { status: "not-found" };
   return (await deps.availability.remove(me, id)) ? { status: "removed" } : { status: "not-found" };
+}
+
+/**
+ * The availability of `orgId`'s volunteers, for that org's organizers and admins (and the AI draft, #16).
+ * A volunteer keeps one set of windows across all their orgs, but an org only ever sees the windows
+ * of its own volunteers: nobody else's are loaded.
+ */
+export async function listOrgAvailability(
+  deps: OrgAvailabilityDeps,
+  orgId: string,
+): Promise<OrgAvailabilityResult> {
+  if (!canManageEvents(deps.user, orgId)) return FORBIDDEN;
+  const volunteerIds = await deps.users.listVolunteerIds(orgId);
+  return { status: "ok", windows: await deps.availability.listByVolunteers(volunteerIds) };
 }

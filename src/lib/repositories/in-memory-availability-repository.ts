@@ -32,8 +32,9 @@ export function createInMemoryAvailabilityRepository(
     async listByVolunteer(volunteerId) {
       return sorted([...windows.values()].filter((w) => w.volunteerId === volunteerId));
     },
-    async listAll() {
-      return sorted(windows.values());
+    async listByVolunteers(volunteerIds) {
+      const wanted = new Set(volunteerIds);
+      return sorted([...windows.values()].filter((w) => wanted.has(w.volunteerId)));
     },
     async add(window, absorbedIds) {
       for (const id of absorbedIds) {

@@ -98,8 +98,8 @@ Rules:
 export interface AvailabilityRepository {
   /** One volunteer's windows, ordered by start then id. */
   listByVolunteer(volunteerId: string): Promise<Availability[]>;
-  /** Every volunteer's windows, ordered by volunteer, start, id. For the AI draft (#16). */
-  listAll(): Promise<Availability[]>;
+  /** Only the given volunteers' windows, ordered by volunteer, start, id. Callers pass one org's volunteers. */
+  listByVolunteers(volunteerIds: readonly string[]): Promise<Availability[]>;
   /** Saves `window` and deletes `absorbedIds` (only the volunteer's own) in one transaction. */
   add(window: AvailabilityWindow, absorbedIds: readonly string[]): Promise<Availability>;
   /** Deletes the window only if it belongs to volunteerId. True when a row was deleted. */
@@ -107,6 +107,7 @@ export interface AvailabilityRepository {
 }
 ```
 
+- **Org scoping (decided 2026-12-14):** a volunteer keeps one set of windows across all their orgs (their free time is the same whichever org asks), but reads are scoped by org. There is deliberately no `listAll()`. `listOrgAvailability(deps, orgId)` in the service checks `canManageEvents(user, orgId)`, gets the org's volunteer ids from `UserRepository.listVolunteerIds(orgId)`, and loads only their windows, so an organizer or the AI draft (#16) never sees anyone outside the org.
 - In-memory: seeded with a few windows for the demo volunteers (`seed-availability.ts`), injectable `newId`.
 - Prisma: takes only the slice it needs (`availability.findMany/create/deleteMany` + `$transaction`), so tests pass a fake, like the shift and event repositories. `add` runs `deleteMany({ where: { id: { in }, userId } })` and `create` in `$transaction`.
 - `getAvailabilityRepository()` in `index.ts`, chosen by `DATABASE_URL` like the others.

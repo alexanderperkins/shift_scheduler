@@ -9,5 +9,11 @@ export function createInMemoryUserRepository(seed: readonly UserRecord[]): UserR
       const user = users.get(id);
       return user ? toCurrentUser(user) : null;
     },
+    async listVolunteerIds(orgId) {
+      return [...users.values()]
+        .filter((u) => u.memberships.some((m) => m.orgId === orgId && m.role === "VOLUNTEER"))
+        .map((u) => u.id)
+        .sort();
+    },
   };
 }

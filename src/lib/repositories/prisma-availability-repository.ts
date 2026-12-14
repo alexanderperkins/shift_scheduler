@@ -22,7 +22,7 @@ const order = [
 export interface AvailabilityTable {
   availability: {
     findMany(args: {
-      where?: { userId: string };
+      where: { userId: string | { in: string[] } };
       orderBy: typeof order;
       select: typeof select;
     }): Promise<AvailabilityRow[]>;
@@ -62,8 +62,13 @@ export function createPrismaAvailabilityRepository(
       });
       return rows.map(toAvailability);
     },
-    async listAll() {
-      const rows = await db.availability.findMany({ orderBy: order, select });
+    async listByVolunteers(volunteerIds) {
+      if (volunteerIds.length === 0) return [];
+      const rows = await db.availability.findMany({
+        where: { userId: { in: [...volunteerIds] } },
+        orderBy: order,
+        select,
+      });
       return rows.map(toAvailability);
     },
     async add(window, absorbedIds) {

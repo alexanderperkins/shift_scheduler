@@ -20,6 +20,13 @@ export interface UserRowSource {
   user: {
     findUnique(args: { where: { id: string }; select: typeof select }): Promise<UserRow | null>;
   };
+  membership: {
+    findMany(args: {
+      where: { orgId: string; role: "VOLUNTEER" };
+      orderBy: { userId: "asc" };
+      select: { userId: true };
+    }): Promise<{ userId: string }[]>;
+  };
 }
 
 export function createPrismaUserRepository(db: UserRowSource): UserRepository {
@@ -27,6 +34,14 @@ export function createPrismaUserRepository(db: UserRowSource): UserRepository {
     async findCurrentUser(id) {
       const row = await db.user.findUnique({ where: { id }, select });
       return row ? toCurrentUser(row) : null;
+    },
+    async listVolunteerIds(orgId) {
+      const rows = await db.membership.findMany({
+        where: { orgId, role: "VOLUNTEER" },
+        orderBy: { userId: "asc" },
+        select: { userId: true },
+      });
+      return rows.map((row) => row.userId);
     },
   };
 }
