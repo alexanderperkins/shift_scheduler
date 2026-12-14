@@ -14,6 +14,7 @@ export type DraftRunRow = {
   accepted: unknown;
   rejected: unknown;
   createdAt: Date;
+  publishedAt?: Date | null;
 };
 
 const select = {
@@ -26,6 +27,7 @@ const select = {
   accepted: true,
   rejected: true,
   createdAt: true,
+  publishedAt: true,
 } satisfies Prisma.DraftRunSelect;
 
 const newestFirst = [
@@ -33,7 +35,7 @@ const newestFirst = [
   { id: "desc" },
 ] satisfies Prisma.DraftRunOrderByWithRelationInput[];
 
-type DraftRunData = Omit<DraftRunRow, "id" | "accepted" | "rejected"> & {
+type DraftRunData = Omit<DraftRunRow, "id" | "accepted" | "rejected" | "publishedAt"> & {
   accepted: Prisma.InputJsonValue;
   rejected: Prisma.InputJsonValue;
 };
@@ -47,6 +49,10 @@ export interface DraftRunRowSource {
       orderBy: typeof newestFirst;
       select: typeof select;
     }): Promise<DraftRunRow | null>;
+    update(args: {
+      where: { id: string };
+      data: { accepted: Prisma.InputJsonValue } | { publishedAt: Date };
+    }): Promise<unknown>;
   };
 }
 
@@ -90,6 +96,7 @@ function toDraftRun(row: DraftRunRow): DraftRun {
     accepted: parseList(row.accepted, toProposed),
     rejected: parseList(row.rejected, toRejected),
     createdAt: row.createdAt.toISOString(),
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
   };
 }
 
@@ -114,6 +121,15 @@ export function createPrismaDraftRunRepository(db: DraftRunRowSource): DraftRunR
         select,
       });
       return row ? toDraftRun(row) : null;
+    },
+    async saveAccepted(id, accepted) {
+      await db.draftRun.update({
+        where: { id },
+        data: { accepted: accepted as Prisma.InputJsonValue },
+      });
+    },
+    async markPublished(id, at) {
+      await db.draftRun.update({ where: { id }, data: { publishedAt: new Date(at) } });
     },
   };
 }

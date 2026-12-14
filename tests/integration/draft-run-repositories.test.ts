@@ -96,7 +96,7 @@ describe("Prisma DraftRunRepository", () => {
 
     const saved = await createPrismaDraftRunRepository(source).create(run);
 
-    expect(saved).toEqual({ id: "run-1", ...run });
+    expect(saved).toEqual({ id: "run-1", ...run, publishedAt: null });
     expect(calls[0]?.args).toMatchObject({
       data: { ...run, createdAt: new Date(run.createdAt) },
     });
@@ -109,6 +109,7 @@ describe("Prisma DraftRunRepository", () => {
     expect(await createPrismaDraftRunRepository(source).latestForEvent("evt-1")).toEqual({
       id: "run-1",
       ...run,
+      publishedAt: null,
     });
     expect(calls[0]?.args).toMatchObject({
       where: { eventId: "evt-1" },

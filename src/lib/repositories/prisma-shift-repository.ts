@@ -17,11 +17,14 @@ export type ShiftRow = {
   assignments: { userId: string }[];
 };
 
-const include = {
+export const include = {
   assignments: { select: { userId: true }, orderBy: { userId: "asc" } },
 } satisfies Prisma.ShiftInclude;
 
-const order = [{ start: "asc" }, { id: "asc" }] satisfies Prisma.ShiftOrderByWithRelationInput[];
+export const order = [
+  { start: "asc" },
+  { id: "asc" },
+] satisfies Prisma.ShiftOrderByWithRelationInput[];
 
 type ShiftColumns = { start: Date; end: Date; minStaff: number; maxStaff: number };
 
@@ -67,7 +70,7 @@ export interface ShiftRowSource {
   };
 }
 
-function toShift(row: ShiftRow): Shift {
+export function toShift(row: ShiftRow): Shift {
   return {
     id: row.id,
     eventId: row.eventId,
@@ -95,8 +98,8 @@ function toColumns(input: ShiftInput): ShiftColumns {
  * maxStaff race). Always User first, then Shift, so two transactions can't deadlock.
  * Returns false when the shift does not exist.
  */
-async function lockVolunteerAndShift(
-  tx: AssignmentTx,
+export async function lockVolunteerAndShift(
+  tx: Pick<AssignmentTx, "$queryRaw">,
   volunteerId: string,
   shiftId: string,
 ): Promise<boolean> {

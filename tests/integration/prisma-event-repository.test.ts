@@ -96,7 +96,7 @@ describe("Prisma EventRepository", () => {
     const created = await createPrismaEventRepository(source).create("org-1", input);
 
     expect(source.calls).toEqual([{ data: { orgId: "org-1", ...input }, select: eventColumns }]);
-    expect(created).toEqual({ id: "created", orgId: "org-1", ...input });
+    expect(created).toEqual({ id: "created", orgId: "org-1", ...input, status: "DRAFT" });
   });
 
   it("updates name, category, address, description and link only", async () => {
