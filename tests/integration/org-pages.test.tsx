@@ -201,3 +201,26 @@ describe("home page org cards", () => {
     expect(html).not.toContain("Manage members");
   });
 });
+
+describe("invite link result", () => {
+  it("renders on the server, as after a form post without JavaScript, showing the link's path", async () => {
+    const { InviteResult } = await import("@/app/orgs/_components/invite-form");
+    const html = renderToStaticMarkup(
+      <InviteResult
+        state={{
+          path: "/orgs/org-demo/join/abc",
+          role: "ORGANIZER",
+          expiresAt: "2026-12-21T12:00:00.000Z",
+        }}
+      />,
+    );
+
+    expect(html).toContain('value="/orgs/org-demo/join/abc"');
+    expect(html).toContain("one organizer, valid until Mon, Dec 21");
+  });
+
+  it("renders nothing before a link is created", async () => {
+    const { InviteResult } = await import("@/app/orgs/_components/invite-form");
+    expect(renderToStaticMarkup(<InviteResult state={{}} />)).toBe("");
+  });
+});
