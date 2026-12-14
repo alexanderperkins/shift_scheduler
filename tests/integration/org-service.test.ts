@@ -9,6 +9,7 @@ import {
   createInvite,
   createOrg,
   loadOrgAdmin,
+  loadOrgPage,
   previewInvite,
   redeemInvite,
   removeMember,
@@ -337,5 +338,79 @@ describe("removeMember", () => {
     expect(await removeMember(as("u-admin"), "org-a", "u-other-admin")).toEqual({
       status: "not-found",
     });
+  });
+});
+
+describe("loadOrgPage", () => {
+  const event = {
+    id: "fair",
+    orgId: "org-a",
+    name: "Fair",
+    category: "OTHER" as const,
+    address: null,
+  };
+  const shifts = [
+    {
+      id: "s-past",
+      eventId: "fair",
+      start: "2026-12-13T09:00:00.000Z",
+      end: "2026-12-13T10:00:00.000Z",
+      minStaff: 1,
+      maxStaff: 2,
+      cancelled: false,
+      assignedVolunteerIds: [],
+    },
+    {
+      id: "s-next",
+      eventId: "fair",
+      start: "2026-12-20T09:00:00.000Z",
+      end: "2026-12-20T10:00:00.000Z",
+      minStaff: 1,
+      maxStaff: 2,
+      cancelled: false,
+      assignedVolunteerIds: [],
+    },
+  ];
+  const pageDeps = (userId: string | null) => ({
+    ...as(userId),
+    events: { listByOrg: async (orgId: string) => (orgId === "org-a" ? [event] : []) },
+    shifts: { listAll: async () => shifts },
+  });
+
+  it("gives any member the org, its events with their next shift, and the members", async () => {
+    const page = await loadOrgPage(pageDeps("u-vol"), "org-a");
+
+    expect(page.status).toBe("ok");
+    if (page.status !== "ok") return;
+    expect(page.org.name).toBe("Org A");
+    expect(page.role).toBe("VOLUNTEER");
+    expect(page.events).toEqual([
+      { id: "fair", name: "Fair", nextStart: "2026-12-20T09:00:00.000Z", upcomingShiftCount: 1 },
+    ]);
+    expect(page.members.map((m) => m.userId)).toEqual(["u-admin", "u-org", "u-vol"]);
+    expect(page.canManageMembers).toBe(false);
+    expect(page.canManageEvents).toBe(false);
+    expect(page.invites).toEqual([]);
+  });
+
+  it("lets an admin manage members and see open invites, and an organizer manage events", async () => {
+    await createInvite(as("u-admin"), "org-a", "VOLUNTEER");
+
+    const admin = await loadOrgPage(pageDeps("u-admin"), "org-a");
+    const organizer = await loadOrgPage(pageDeps("u-org"), "org-a");
+
+    expect(admin).toMatchObject({ canManageMembers: true, canManageEvents: true });
+    if (admin.status === "ok") expect(admin.invites).toHaveLength(1);
+    expect(organizer).toMatchObject({
+      canManageMembers: false,
+      canManageEvents: true,
+      invites: [],
+    });
+  });
+
+  it("refuses anyone outside the org, and signed-out visitors", async () => {
+    expect(await loadOrgPage(pageDeps("u-other-admin"), "org-a")).toEqual({ status: "forbidden" });
+    expect(await loadOrgPage(pageDeps(null), "org-a")).toEqual({ status: "forbidden" });
+    expect(await loadOrgPage(pageDeps("u-admin"), 42)).toEqual({ status: "forbidden" });
   });
 });

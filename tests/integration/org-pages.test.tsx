@@ -75,46 +75,68 @@ describe("create organization page (/orgs/new)", () => {
   });
 });
 
-describe("org admin page (/orgs/[orgId]) for an org outside the organizer console", () => {
-  /** A second org Avery administers; the console shows her first one (the demo org), so this page renders. */
-  async function secondOrg() {
-    return getOrgRepository().createWithAdmin(
-      { name: "Harbor Cleanup", slug: "harbor" },
-      "user-admin",
-    );
-  }
+describe("org page (/orgs/[orgId])", () => {
+  it("shows an org admin the org's events, the members with role controls, and invites", async () => {
+    await storeInvite("open-1", { role: "VOLUNTEER", expiresAt: "2026-12-21T12:00:00.000Z" });
+    const html = renderToStaticMarkup(await adminPage("org-demo"));
 
-  it("lists members with their roles, the invite form and open invites", async () => {
-    const org = await secondOrg();
-    await storeInvite("open-1", { orgId: org.id, role: "VOLUNTEER" });
-    const html = renderToStaticMarkup(await adminPage(org.id));
-
-    expect(html).toContain("Harbor Cleanup");
+    expect(html).toContain("Northeastern Volunteer Club");
+    expect(html).toContain("Spring Fair");
+    expect(html).toContain("Food Drive");
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/events\/spring-fair"/);
     expect(html).toContain("Avery Admin");
+    expect(html).toContain("Olivia Organizer");
     expect(html).toMatch(/<select[^>]*name="role"/);
+    expect(html).toContain("Remove");
     expect(html).toContain("Create invite link");
     expect(html).toContain("Expires Mon, Dec 21");
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard"[^>]*>Open dashboard/);
     expect(html).not.toContain("open-1");
   });
 
+  it("shows a volunteer the events and members, read-only", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+    const html = renderToStaticMarkup(await adminPage("org-demo"));
+
+    expect(html).toContain("Northeastern Volunteer Club");
+    expect(html).toContain("Spring Fair");
+    expect(html).toContain("Avery Admin");
+    expect(html).toContain("Org admin");
+    expect(html).not.toMatch(/<select[^>]*name="role"/);
+    expect(html).not.toContain("Remove");
+    expect(html).not.toContain("Create invite link");
+    expect(html).not.toContain("Open dashboard");
+    expect(html).not.toMatch(/href="\/organizer\/events\//);
+    expect(html).not.toContain("@example.com");
+  });
+
+  it("lets an organizer open the dashboard but not change members", async () => {
+    getSessionUserId.mockResolvedValue("user-organizer");
+    const html = renderToStaticMarkup(await adminPage("org-demo"));
+
+    expect(html).toContain("Open dashboard");
+    expect(html).toContain("Avery Admin");
+    expect(html).not.toMatch(/<select[^>]*name="role"/);
+    expect(html).not.toContain("Create invite link");
+  });
+
   it("shows a notice from the last member change", async () => {
-    const org = await secondOrg();
-    const html = renderToStaticMarkup(await adminPage(org.id, "last-admin"));
+    const html = renderToStaticMarkup(await adminPage("org-demo", "last-admin"));
     expect(html).toContain("An organization needs at least one org admin");
   });
 
   it("ignores an unknown notice", async () => {
-    const org = await secondOrg();
-    const html = renderToStaticMarkup(await adminPage(org.id, "<b>hi</b>"));
+    const html = renderToStaticMarkup(await adminPage("org-demo", "<b>hi</b>"));
     expect(html).not.toContain("hi</b>");
   });
 
-  it("shows no member data to an organizer", async () => {
-    getSessionUserId.mockResolvedValue("user-organizer");
+  it("shows nothing of the org to someone outside it", async () => {
+    getSessionUserId.mockResolvedValue("user-newcomer");
     const html = renderToStaticMarkup(await adminPage("org-demo"));
 
-    expect(html).toContain("Only org admins can manage members");
+    expect(html).toContain("You aren&#x27;t a member of this organization");
     expect(html).not.toContain("Avery Admin");
+    expect(html).not.toContain("Spring Fair");
   });
 
   it("sends a signed-out visitor to sign-in", async () => {
@@ -193,22 +215,22 @@ describe("join page (/orgs/[orgId]/join/[token])", () => {
 });
 
 describe("home page org cards", () => {
-  const summary = (role: "ORG_ADMIN" | "ORGANIZER"): HomeSummary => ({
-    managedOrgs: [{ orgId: "org-demo", role, events: [], understaffedCount: 0, conflictCount: 0 }],
+  const summary = (role: "ORG_ADMIN" | "VOLUNTEER"): HomeSummary => ({
+    orgs: [{ orgId: "org-demo", name: "Northeastern Volunteer Club", role }],
+    managedOrgs:
+      role === "ORG_ADMIN"
+        ? [{ orgId: "org-demo", role, events: [], understaffedCount: 0, conflictCount: 0 }]
+        : null,
     upcomingShifts: null,
     showAvailabilityPrompt: false,
-    managesAnyOrg: true,
+    managesAnyOrg: role === "ORG_ADMIN",
     isEmpty: false,
   });
 
-  it("links an org admin to the org's member page", () => {
-    const html = renderToStaticMarkup(<HomeView summary={summary("ORG_ADMIN")} />);
-    expect(html).toMatch(/<a[^>]*href="\/orgs\/org-demo"[^>]*>Manage members/);
-  });
-
-  it("shows no member link to an organizer", () => {
-    const html = renderToStaticMarkup(<HomeView summary={summary("ORGANIZER")} />);
-    expect(html).not.toContain("Manage members");
+  it.each(["ORG_ADMIN", "VOLUNTEER"] as const)("links a %s to the org page", (role) => {
+    const html = renderToStaticMarkup(<HomeView summary={summary(role)} />);
+    expect(html).toMatch(/<a[^>]*href="\/orgs\/org-demo"/);
+    expect(html).toContain("Northeastern Volunteer Club");
   });
 });
 

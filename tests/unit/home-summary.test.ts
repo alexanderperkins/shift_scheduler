@@ -296,4 +296,44 @@ describe("buildHomeSummary", () => {
 
     expect(frozen.map((s) => s.id)).toEqual(["b", "a"]);
   });
+
+  describe("my organizations", () => {
+    it("lists every org the user belongs to with its name and role: admins, organizers, then volunteers, each by name", () => {
+      const me = user([
+        { orgId: "org-v", role: "VOLUNTEER" },
+        { orgId: "org-o", role: "ORGANIZER" },
+        { orgId: "org-a2", role: "ORG_ADMIN" },
+        { orgId: "org-a1", role: "ORG_ADMIN" },
+      ]);
+      const summary = buildHomeSummary(
+        input({
+          user: me,
+          orgNames: {
+            "org-v": "Volunteers",
+            "org-o": "Organizers",
+            "org-a1": "Beta",
+            "org-a2": "Alpha",
+          },
+        }),
+      );
+
+      expect(summary.orgs).toEqual([
+        { orgId: "org-a2", name: "Alpha", role: "ORG_ADMIN" },
+        { orgId: "org-a1", name: "Beta", role: "ORG_ADMIN" },
+        { orgId: "org-o", name: "Organizers", role: "ORGANIZER" },
+        { orgId: "org-v", name: "Volunteers", role: "VOLUNTEER" },
+      ]);
+    });
+
+    it("falls back to the org id when no name is known", () => {
+      const summary = buildHomeSummary(
+        input({ user: user([{ orgId: "org-x", role: "VOLUNTEER" }]) }),
+      );
+      expect(summary.orgs).toEqual([{ orgId: "org-x", name: "org-x", role: "VOLUNTEER" }]);
+    });
+
+    it("is empty for a user in no org", () => {
+      expect(buildHomeSummary(input({ user: user([]) })).orgs).toEqual([]);
+    });
+  });
 });
