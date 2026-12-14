@@ -259,6 +259,18 @@ Commits: `test: add failing tests for the volunteer shifts page (#14)` → `feat
 2. **Draft or unpublished events: out of scope for #14.** Browsing published events is #21's job. The PR lists this as a follow-up.
 3. **Race tests:** the opt-in Postgres tests behind `TEST_DATABASE_URL` are enough. CI gets no Neon branch.
 
+## Notes from implementation
+
+- `SignupResult`'s `blocked` reasons leave out `unknown-shift` as well as treating `overlap` separately: an unknown shift is reported as `not-found`.
+- The client control uses one `useActionState` whose wrapper picks the action from a hidden `intent` field, so only the latest result's message shows.
+
+## For the PR
+
+- **Follow-up (#21):** draft or unpublished events are not filtered. `OrgEvent` has no `status` yet, so a volunteer could sign up for a shift in a draft event by posting its id.
+- **#11:** this branch builds `canVolunteerIn` on `memberships`, which #11 keeps. `organizer-actions.test.ts` still sets `DEMO_USER_ROLE` and is #11's to update.
+- **#12:** `requireRole` may replace `canVolunteerIn`; the service tests stay the same.
+- **Race tests:** `prisma-shift-repository.db.test.ts` runs only with `TEST_DATABASE_URL` (opt-in by agreement; not in CI).
+
 ## Verification
 
 - `npx vitest run` on each new or extended file in its slice: red after the test commit, green after the feat commit.

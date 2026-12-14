@@ -38,6 +38,12 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 - Back-to-back shifts do not block signup
 - Organizer assignment is not blocked; organizers are warned instead (story 3)
 
+## Volunteer withdraw rules
+- A volunteer can withdraw only from a shift they are assigned to
+- Withdrawal is blocked once the shift has started (at or after its start time)
+- Withdrawing from a cancelled shift that has not started is allowed
+- Only a volunteer of the shift's org can sign up or withdraw, and only themselves
+
 ## Out of scope for HW4
 Database, login, and deployment come later in P3.
 
