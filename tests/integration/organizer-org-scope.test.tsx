@@ -151,7 +151,7 @@ describe("creating an event", () => {
 });
 
 describe("dashboard page", () => {
-  it("shows the org in the URL, by name, with a switch to the user's other org", async () => {
+  it("shows the org in the URL and by name, without links to the user's other orgs", async () => {
     const html = renderToStaticMarkup(
       await DashboardPage({ searchParams: Promise.resolve({ org: secondOrgId }) }),
     );
@@ -161,9 +161,8 @@ describe("dashboard page", () => {
     expect(html).not.toContain("Spring Fair");
     expect(html).toContain(`href="/organizer/events?org=${enc(secondOrgId)}"`);
     expect(html).toContain(`href="/organizer/dashboard?org=${enc(secondOrgId)}&amp;show=all"`);
-    expect(html).toMatch(
-      /<a[^>]*href="\/organizer\/dashboard\?org=org-demo"[^>]*>Northeastern Volunteer Club/,
-    );
+    expect(html).not.toContain("Switch to");
+    expect(html).not.toContain("Northeastern Volunteer Club");
   });
 
   it("refuses an org the user doesn't manage instead of showing another one", async () => {
