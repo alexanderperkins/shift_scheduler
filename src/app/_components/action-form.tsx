@@ -2,6 +2,9 @@
 
 import { useActionState, type ReactNode } from "react";
 
+/** Fired on window after any ActionForm succeeds, so the bell can refresh its count. */
+export const ACTION_SUCCEEDED_EVENT = "action-form:succeeded";
+
 export type ActionFormState = { readonly ok: boolean; readonly message: string } | null;
 
 type ActionFormProps = {
@@ -24,7 +27,15 @@ export function ActionForm({
   className = "flex flex-wrap items-center gap-2",
   children,
 }: ActionFormProps) {
-  const [state, run, pending] = useActionState<ActionFormState, FormData>(action, null);
+  const [state, run, pending] = useActionState<ActionFormState, FormData>(
+    async (previous, formData) => {
+      const next = await action(previous, formData);
+      // Announced right away: the form itself may be gone once the page refreshes.
+      if (next?.ok) window.dispatchEvent(new Event(ACTION_SUCCEEDED_EVENT));
+      return next;
+    },
+    null,
+  );
   return (
     <form action={run} className={className}>
       {Object.entries(hidden).map(([name, value]) => (

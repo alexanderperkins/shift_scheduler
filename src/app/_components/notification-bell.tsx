@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ACTION_SUCCEEDED_EVENT } from "@/app/_components/action-form";
 import { NOTIFICATIONS_COUNT_PATH, NOTIFICATIONS_PATH } from "@/lib/routes";
 
 /**
@@ -13,6 +14,15 @@ import { NOTIFICATIONS_COUNT_PATH, NOTIFICATIONS_PATH } from "@/lib/routes";
 export function NotificationBell() {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
+
+  const [version, setVersion] = useState(0);
+
+  // An accepted, declined or removed invitation changes the count without a navigation.
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    window.addEventListener(ACTION_SUCCEEDED_EVENT, bump);
+    return () => window.removeEventListener(ACTION_SUCCEEDED_EVENT, bump);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -27,7 +37,7 @@ export function NotificationBell() {
     return () => {
       live = false;
     };
-  }, [pathname]);
+  }, [pathname, version]);
 
   return (
     <Link
