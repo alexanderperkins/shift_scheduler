@@ -1,5 +1,8 @@
-import type { InviteRecord, OrgInput, OrgMember } from "@/lib/domain/org-admin";
+import type { InviteRecord, MemberChangeCheck, OrgInput, OrgMember } from "@/lib/domain/org-admin";
 import type { Role } from "@/lib/domain/permissions";
+
+/** What redeeming an invite did. Only "joined" uses the invite up. */
+export type RedeemOutcome = "joined" | "used" | "already-member";
 
 export type OrgSummary = { readonly id: string; readonly name: string; readonly slug: string };
 
@@ -21,15 +24,20 @@ export interface OrgRepository {
   get(orgId: string): Promise<OrgSummary | null>;
   /** The org's members, admins first, then organizers, then volunteers, each by name. */
   listMembers(orgId: string): Promise<OrgMember[]>;
-  setRole(orgId: string, userId: string, role: Role): Promise<void>;
-  removeMember(orgId: string, userId: string): Promise<void>;
+  /**
+   * Sets the member's role, or removes them when `newRole` is null. The last-admin rule and the
+   * membership are checked in the same transaction as the write, so two admins demoting each other
+   * at once can't leave the org without one. Writes nothing unless the result is "ok".
+   */
+  changeMember(orgId: string, userId: string, newRole: Role | null): Promise<MemberChangeCheck>;
   createInvite(input: NewInvite): Promise<InviteRecord>;
   findInviteByTokenHash(tokenHash: string): Promise<InviteRecord | null>;
   /** Unused invites that have not expired at `now`, soonest to expire first. */
   listOpenInvites(orgId: string, now: Date): Promise<InviteRecord[]>;
   /**
    * Marks the invite used by `userId` and adds them to its org with its role, atomically.
-   * False when the invite is unknown or was already used, in which case nothing changes.
+   * "used" when the invite is unknown or was already used; "already-member" when the user is
+   * already in the org (for example, joined in a parallel request). Nothing changes unless "joined".
    */
-  redeemInvite(inviteId: string, userId: string, now: Date): Promise<boolean>;
+  redeemInvite(inviteId: string, userId: string, now: Date): Promise<RedeemOutcome>;
 }

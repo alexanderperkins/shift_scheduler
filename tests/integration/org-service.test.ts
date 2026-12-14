@@ -210,12 +210,26 @@ describe("redeemInvite", () => {
     const deps = as("u-new");
     const racing: OrgDeps = {
       ...deps,
-      orgs: { ...repo, redeemInvite: async () => false } as OrgRepository,
+      orgs: { ...repo, redeemInvite: async () => "used" } as OrgRepository,
     };
 
     expect(await redeemInvite(racing, "org-a", token)).toEqual({
       status: "rejected",
       reason: "used",
+    });
+  });
+
+  it("reports already a member when the user joined the org in between", async () => {
+    const token = await inviteToken();
+    const deps = as("u-new");
+    const racing: OrgDeps = {
+      ...deps,
+      orgs: { ...repo, redeemInvite: async () => "already-member" } as OrgRepository,
+    };
+
+    expect(await redeemInvite(racing, "org-a", token)).toEqual({
+      status: "rejected",
+      reason: "already-member",
     });
   });
 });
@@ -289,6 +303,30 @@ describe("changeMemberRole", () => {
     expect(await changeMemberRole(as("u-admin"), "org-a", 7, "ORGANIZER")).toEqual({
       status: "not-found",
     });
+  });
+});
+
+describe("member changes racing each other", () => {
+  it("reports last-admin when the repository finds the last admin at write time", async () => {
+    // Another admin stepped down between this request's read and its write.
+    const racing: OrgDeps = {
+      ...as("u-admin"),
+      orgs: { ...repo, changeMember: async () => "last-admin" } as OrgRepository,
+    };
+
+    expect(await changeMemberRole(racing, "org-a", "u-admin", "ORGANIZER")).toEqual({
+      status: "last-admin",
+    });
+    expect(await removeMember(racing, "org-a", "u-admin")).toEqual({ status: "last-admin" });
+  });
+
+  it("reports not-found when the member left before the write", async () => {
+    const racing: OrgDeps = {
+      ...as("u-admin"),
+      orgs: { ...repo, changeMember: async () => "not-member" } as OrgRepository,
+    };
+
+    expect(await removeMember(racing, "org-a", "u-vol")).toEqual({ status: "not-found" });
   });
 });
 

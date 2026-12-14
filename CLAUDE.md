@@ -152,6 +152,7 @@ Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptan
 - **XSS:** Rely on React's escaping. Don't use `dangerouslySetInnerHTML` with user content.
 - **Input validation:** Check types, ranges (`0 ≤ minStaff ≤ maxStaff`, `end > start`), and ID ownership on the server.
 - **Secrets & config (A05):** Load secrets from environment variables, never commit them, and never expose them through `NEXT_PUBLIC_*`.
-- **Invite links:** tokens are 32 random bytes; only their SHA-256 hash is stored, a link works once (claimed with a conditional update in a transaction) and for 7 days, and a link for another org reveals nothing about the invite.
+- **Invite links:** tokens are 32 random bytes; only their SHA-256 hash is stored, a link works once (claimed with a conditional update in a transaction) and for 7 days, and a link for another org reveals nothing about the invite. Redeeming rolls the claim back when the user is already a member (`createMany` with `skipDuplicates`), so a parallel join doesn't burn the link or crash.
+- **Last-admin rule:** `OrgRepository.changeMember` checks it and writes in one transaction that locks the `Org` row (`SELECT … FOR UPDATE`, parameterized `$queryRaw`), so two admins demoting each other at once can't leave an org with no admin.
 - **Data exposure:** Return only the fields a role needs. Don't leak other volunteers' details to a volunteer.
 - **Dependencies (A06):** Run `npm audit` periodically and keep Next.js patched.

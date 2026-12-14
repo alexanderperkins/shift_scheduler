@@ -22,7 +22,7 @@ const invite = {
 };
 const now = new Date("2026-12-14T12:00:00.000Z");
 
-function fakeSource(options: { redeemCount?: number } = {}) {
+function fakeSource(options: { redeemCount?: number; joinedCount?: number } = {}) {
   const calls: [string, unknown][] = [];
   const record =
     <T>(name: string, result: T) =>
@@ -43,13 +43,17 @@ function fakeSource(options: { redeemCount?: number } = {}) {
       ]),
       update: record("membership.update", {}),
       delete: record("membership.delete", {}),
-      create: record("membership.create", {}),
+      createMany: record("membership.createMany", { count: options.joinedCount ?? 1 }),
     },
     invite: {
       create: record("invite.create", inviteRow),
       findUnique: record("invite.findUnique", inviteRow),
       findMany: record("invite.findMany", [inviteRow]),
       updateMany: record("invite.updateMany", { count: options.redeemCount ?? 1 }),
+    },
+    $queryRaw: async (query: TemplateStringsArray, ...values: unknown[]) => {
+      calls.push(["$queryRaw", [query.join("?"), ...values]]);
+      return [{ id: "org-a" }];
     },
     async $transaction(fn) {
       calls.push(["$transaction", null]);
@@ -114,18 +118,51 @@ describe("Prisma OrgRepository", () => {
     ]);
   });
 
-  it("changes a role and removes a member by the user and org pair", async () => {
+  it("locks the org, checks the last-admin rule and changes the role in one transaction", async () => {
+    const { source, calls } = fakeSource();
+    source.membership.findMany = async (args) => {
+      calls.push(["membership.findMany", args]);
+      return [
+        { userId: "u-vol", role: "VOLUNTEER", user: { name: "Ana" } },
+        { userId: "u-admin", role: "ORG_ADMIN", user: { name: "Avery" } },
+      ];
+    };
+    const repo = createPrismaOrgRepository(source);
+
+    expect(await repo.changeMember("org-a", "u-vol", "ORGANIZER")).toBe("ok");
+
+    const where = { userId_orgId: { userId: "u-vol", orgId: "org-a" } };
+    expect(calls.map(([name]) => name)).toEqual([
+      "$transaction",
+      "$queryRaw",
+      "membership.findMany",
+      "membership.update",
+    ]);
+    expect(calls[1]).toEqual([
+      "$queryRaw",
+      ['SELECT "id" FROM "Org" WHERE "id" = ? FOR UPDATE', "org-a"],
+    ]);
+    expect(calls[3]).toEqual(["membership.update", { where, data: { role: "ORGANIZER" } }]);
+  });
+
+  it("removes a member inside the same locked transaction", async () => {
+    const { source, calls } = fakeSource();
+
+    expect(await createPrismaOrgRepository(source).changeMember("org-a", "u-vol", null)).toBe("ok");
+    expect(calls.at(-1)).toEqual([
+      "membership.delete",
+      { where: { userId_orgId: { userId: "u-vol", orgId: "org-a" } } },
+    ]);
+  });
+
+  it("writes nothing when the change would leave no admin, or the user isn't a member", async () => {
     const { source, calls } = fakeSource();
     const repo = createPrismaOrgRepository(source);
 
-    await repo.setRole("org-a", "u-vol", "ORGANIZER");
-    await repo.removeMember("org-a", "u-vol");
-
-    const where = { userId_orgId: { userId: "u-vol", orgId: "org-a" } };
-    expect(calls).toEqual([
-      ["membership.update", { where, data: { role: "ORGANIZER" } }],
-      ["membership.delete", { where }],
-    ]);
+    expect(await repo.changeMember("org-a", "u-admin", "VOLUNTEER")).toBe("last-admin");
+    expect(await repo.changeMember("org-a", "u-new", null)).toBe("not-member");
+    expect(calls.map(([name]) => name)).not.toContain("membership.update");
+    expect(calls.map(([name]) => name)).not.toContain("membership.delete");
   });
 
   it("creates, finds and lists open invites as ISO strings", async () => {
@@ -179,7 +216,9 @@ describe("Prisma OrgRepository", () => {
   it("redeems an unused invite and adds the membership in one transaction", async () => {
     const { source, calls } = fakeSource();
 
-    expect(await createPrismaOrgRepository(source).redeemInvite("inv-1", "u-new", now)).toBe(true);
+    expect(await createPrismaOrgRepository(source).redeemInvite("inv-1", "u-new", now)).toBe(
+      "joined",
+    );
     expect(calls).toEqual([
       ["$transaction", null],
       [
@@ -187,14 +226,37 @@ describe("Prisma OrgRepository", () => {
         { where: { id: "inv-1", usedAt: null }, data: { usedAt: now, usedById: "u-new" } },
       ],
       ["invite.findUnique", { where: { id: "inv-1" }, select: { orgId: true, role: true } }],
-      ["membership.create", { data: { userId: "u-new", orgId: "org-a", role: "ORGANIZER" } }],
+      [
+        "membership.createMany",
+        {
+          data: [{ userId: "u-new", orgId: "org-a", role: "ORGANIZER" }],
+          skipDuplicates: true,
+        },
+      ],
     ]);
+  });
+
+  it("rolls back the claim when the user already joined the org, and says so", async () => {
+    const { source } = fakeSource({ joinedCount: 0 });
+    let committed = false;
+    source.$transaction = async (fn) => {
+      const result = await fn(source);
+      committed = true;
+      return result;
+    };
+
+    expect(await createPrismaOrgRepository(source).redeemInvite("inv-1", "u-vol", now)).toBe(
+      "already-member",
+    );
+    expect(committed).toBe(false);
   });
 
   it("adds no membership when the invite was already used", async () => {
     const { source, calls } = fakeSource({ redeemCount: 0 });
 
-    expect(await createPrismaOrgRepository(source).redeemInvite("inv-1", "u-new", now)).toBe(false);
+    expect(await createPrismaOrgRepository(source).redeemInvite("inv-1", "u-new", now)).toBe(
+      "used",
+    );
     expect(calls.map(([name]) => name)).toEqual(["$transaction", "invite.updateMany"]);
   });
 });

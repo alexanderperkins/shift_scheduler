@@ -50,7 +50,7 @@ describe("in-memory OrgRepository", () => {
 
   it("lists members by role (admins, organizers, volunteers), then by name", async () => {
     const repo = newRepo();
-    await repo.setRole("org-a", "u-vol", "ORGANIZER");
+    expect(await repo.changeMember("org-a", "u-vol", "ORGANIZER")).toBe("ok");
 
     expect(await repo.listMembers("org-a")).toEqual([
       { userId: "u-admin", name: "Avery", role: "ORG_ADMIN" },
@@ -60,10 +60,29 @@ describe("in-memory OrgRepository", () => {
 
   it("removes a member", async () => {
     const repo = newRepo();
-    await repo.removeMember("org-a", "u-vol");
+    expect(await repo.changeMember("org-a", "u-vol", null)).toBe("ok");
 
     expect((await repo.listMembers("org-a")).map((m) => m.userId)).toEqual(["u-admin"]);
     expect(repo.membershipsOf("u-vol")).toEqual([]);
+  });
+
+  it("checks the last-admin rule and the member in the same step as the change", async () => {
+    const repo = newRepo();
+
+    expect(await repo.changeMember("org-a", "u-admin", "VOLUNTEER")).toBe("last-admin");
+    expect(await repo.changeMember("org-a", "u-admin", null)).toBe("last-admin");
+    expect(await repo.changeMember("org-a", "u-new", "ORGANIZER")).toBe("not-member");
+    expect(repo.membershipsOf("u-admin")).toEqual([{ orgId: "org-a", role: "ORG_ADMIN" }]);
+    expect(repo.membershipsOf("u-new")).toEqual([]);
+  });
+
+  it("does not use up an invite for someone who is already a member", async () => {
+    const repo = newRepo();
+    const invite = await repo.createInvite(newInvite());
+
+    expect(await repo.redeemInvite(invite.id, "u-vol", now)).toBe("already-member");
+    expect(await repo.findInviteByTokenHash("hash-1")).toMatchObject({ usedAt: null });
+    expect(repo.membershipsOf("u-vol")).toEqual([{ orgId: "org-a", role: "VOLUNTEER" }]);
   });
 
   it("stores an invite, finds it by token hash and lists it while open", async () => {
@@ -88,8 +107,8 @@ describe("in-memory OrgRepository", () => {
     const repo = newRepo();
     const invite = await repo.createInvite(newInvite());
 
-    expect(await repo.redeemInvite(invite.id, "u-new", now)).toBe(true);
-    expect(await repo.redeemInvite(invite.id, "u-new", now)).toBe(false);
+    expect(await repo.redeemInvite(invite.id, "u-new", now)).toBe("joined");
+    expect(await repo.redeemInvite(invite.id, "u-other", now)).toBe("used");
 
     expect(await repo.findInviteByTokenHash("hash-1")).toMatchObject({
       usedAt: now.toISOString(),
@@ -99,7 +118,7 @@ describe("in-memory OrgRepository", () => {
   });
 
   it("does not redeem an unknown invite", async () => {
-    expect(await newRepo().redeemInvite("missing", "u-new", now)).toBe(false);
+    expect(await newRepo().redeemInvite("missing", "u-new", now)).toBe("used");
   });
 });
 
@@ -146,7 +165,7 @@ describe("in-memory OrgRepository seed invites", () => {
       usedAt: null,
     });
     expect(await repo.listOpenInvites("org-a", now)).toHaveLength(1);
-    expect(await repo.redeemInvite("inv-seed", "u-new", now)).toBe(true);
+    expect(await repo.redeemInvite("inv-seed", "u-new", now)).toBe("joined");
   });
 });
 
@@ -159,7 +178,7 @@ describe("withInMemoryMemberships volunteer ids", () => {
     await orgs.redeemInvite(invite.id, "u-new", now);
     expect(await userRepo.listVolunteerIds("org-a")).toEqual(["u-new", "u-vol"]);
 
-    await orgs.setRole("org-a", "u-vol", "ORGANIZER");
+    await orgs.changeMember("org-a", "u-vol", "ORGANIZER");
     expect(await userRepo.listVolunteerIds("org-a")).toEqual(["u-new"]);
     expect(await userRepo.listVolunteerIds("org-b")).toEqual([]);
   });

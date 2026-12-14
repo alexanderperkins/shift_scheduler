@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { sortMembers, type InviteRecord } from "@/lib/domain/org-admin";
+import { checkMemberChange, sortMembers, type InviteRecord } from "@/lib/domain/org-admin";
 import type { Role } from "@/lib/domain/permissions";
-import type { OrgRepository, OrgSummary } from "@/lib/repositories/org-repository";
+import type { OrgRepository, OrgSummary, RedeemOutcome } from "@/lib/repositories/org-repository";
 
 /** The columns read from `Invite`. The token hash is written and matched, never read back. */
 export type InviteRow = {
@@ -53,7 +53,10 @@ export interface OrgRowSource {
     findMany(args: { where: { orgId: string }; select: typeof memberSelect }): Promise<MemberRow[]>;
     update(args: { where: MembershipKey; data: { role: Role } }): Promise<unknown>;
     delete(args: { where: MembershipKey }): Promise<unknown>;
-    create(args: { data: { userId: string; orgId: string; role: Role } }): Promise<unknown>;
+    createMany(args: {
+      data: { userId: string; orgId: string; role: Role }[];
+      skipDuplicates: true;
+    }): Promise<{ count: number }>;
   };
   invite: {
     create(args: {
@@ -81,7 +84,22 @@ export interface OrgRowSource {
       data: { usedAt: Date; usedById: string };
     }): Promise<{ count: number }>;
   };
+  /** Tagged-template raw query (parameterized by Prisma), used only to lock a row. */
+  $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>;
   $transaction<T>(fn: (tx: Omit<OrgRowSource, "$transaction">) => Promise<T>): Promise<T>;
+}
+
+/** Thrown inside the redeem transaction to roll back the claim when the user is already a member. */
+class AlreadyMember extends Error {}
+
+function toMembers(rows: MemberRow[]) {
+  return sortMembers(
+    rows.map((row) => ({
+      userId: row.userId,
+      name: row.user.name ?? "Unnamed user",
+      role: row.role,
+    })),
+  );
 }
 
 function toInvite(row: InviteRow): InviteRecord {
@@ -113,20 +131,23 @@ export function createPrismaOrgRepository(db: OrgRowSource): OrgRepository {
       return db.org.findUnique({ where: { id: orgId }, select: orgSelect });
     },
     async listMembers(orgId) {
-      const rows = await db.membership.findMany({ where: { orgId }, select: memberSelect });
-      return sortMembers(
-        rows.map((row) => ({
-          userId: row.userId,
-          name: row.user.name ?? "Unnamed user",
-          role: row.role,
-        })),
-      );
+      return toMembers(await db.membership.findMany({ where: { orgId }, select: memberSelect }));
     },
-    async setRole(orgId, userId, role) {
-      await db.membership.update({ where: { userId_orgId: { userId, orgId } }, data: { role } });
-    },
-    async removeMember(orgId, userId) {
-      await db.membership.delete({ where: { userId_orgId: { userId, orgId } } });
+    async changeMember(orgId, userId, newRole) {
+      return db.$transaction(async (tx) => {
+        // Lock the org row so concurrent member changes in this org run one after another, and
+        // each sees the admins the previous one left.
+        await tx.$queryRaw`SELECT "id" FROM "Org" WHERE "id" = ${orgId} FOR UPDATE`;
+        const members = toMembers(
+          await tx.membership.findMany({ where: { orgId }, select: memberSelect }),
+        );
+        const check = checkMemberChange(members, userId, newRole);
+        if (check !== "ok") return check;
+        const where = { userId_orgId: { userId, orgId } };
+        if (newRole === null) await tx.membership.delete({ where });
+        else await tx.membership.update({ where, data: { role: newRole } });
+        return "ok";
+      });
     },
     async createInvite(input) {
       const row = await db.invite.create({
@@ -147,22 +168,33 @@ export function createPrismaOrgRepository(db: OrgRowSource): OrgRepository {
       });
       return rows.map(toInvite);
     },
-    async redeemInvite(inviteId, userId, now) {
-      return db.$transaction(async (tx) => {
-        // Claim the invite first: only one transaction can flip usedAt from null.
-        const claimed = await tx.invite.updateMany({
-          where: { id: inviteId, usedAt: null },
-          data: { usedAt: now, usedById: userId },
+    async redeemInvite(inviteId, userId, now): Promise<RedeemOutcome> {
+      try {
+        return await db.$transaction(async (tx): Promise<RedeemOutcome> => {
+          // Claim the invite first: only one transaction can flip usedAt from null.
+          const claimed = await tx.invite.updateMany({
+            where: { id: inviteId, usedAt: null },
+            data: { usedAt: now, usedById: userId },
+          });
+          if (claimed.count === 0) return "used";
+          const invite = await tx.invite.findUnique({
+            where: { id: inviteId },
+            select: redeemSelect,
+          });
+          if (!invite) return "used";
+          // Skip instead of failing on the unique (user, org) key if they joined in parallel.
+          const added = await tx.membership.createMany({
+            data: [{ userId, orgId: invite.orgId, role: invite.role }],
+            skipDuplicates: true,
+          });
+          // Throwing rolls the claim back, so the link stays usable for someone else.
+          if (added.count === 0) throw new AlreadyMember();
+          return "joined";
         });
-        if (claimed.count === 0) return false;
-        const invite = await tx.invite.findUnique({
-          where: { id: inviteId },
-          select: redeemSelect,
-        });
-        if (!invite) return false;
-        await tx.membership.create({ data: { userId, orgId: invite.orgId, role: invite.role } });
-        return true;
-      });
+      } catch (error) {
+        if (error instanceof AlreadyMember) return "already-member";
+        throw error;
+      }
     },
   };
 }
