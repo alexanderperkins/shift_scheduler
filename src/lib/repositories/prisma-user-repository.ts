@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/lib/domain/permissions";
+import { toCurrentUser, type Role } from "@/lib/domain/permissions";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
 /** The columns this repository reads: the user's id and name, and each membership's org and role. No email or image. */
@@ -23,6 +23,10 @@ export interface UserRowSource {
 }
 
 export function createPrismaUserRepository(db: UserRowSource): UserRepository {
-  void db;
-  throw new Error("not implemented");
+  return {
+    async findCurrentUser(id) {
+      const row = await db.user.findUnique({ where: { id }, select });
+      return row ? toCurrentUser(row) : null;
+    },
+  };
 }

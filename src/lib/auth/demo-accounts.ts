@@ -11,6 +11,5 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
 
 /** Boundary check for demo sign-in: returns the id only when it is one of the demo accounts. */
 export function parseDemoUserId(input: unknown): string | null {
-  void input;
-  throw new Error("not implemented");
+  return DEMO_ACCOUNTS.find((account) => account.id === input)?.id ?? null;
 }

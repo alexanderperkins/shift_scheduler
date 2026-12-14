@@ -37,6 +37,19 @@ export function managedOrgId(user: CurrentUser | null): string | null {
 
 /** Builds the CurrentUser for a stored user, picking the primary membership for `orgId` and `role`. */
 export function toCurrentUser(record: UserRecord): CurrentUser {
-  void record;
-  throw new Error("not implemented");
+  const primary = [...record.memberships].sort(byPrimary)[0];
+  return {
+    id: record.id,
+    name: record.name ?? "Unnamed user",
+    memberships: record.memberships.map((m) => ({ orgId: m.orgId, role: m.role })),
+    orgId: primary?.orgId ?? null,
+    role: primary?.role ?? null,
+  };
+}
+
+/** Lower ranks first: the primary membership is the highest role, then the lowest org id. */
+const ROLE_RANK: Readonly<Record<Role, number>> = { ORG_ADMIN: 0, ORGANIZER: 1, VOLUNTEER: 2 };
+
+function byPrimary(a: Membership, b: Membership): number {
+  return ROLE_RANK[a.role] - ROLE_RANK[b.role] || (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : 0);
 }

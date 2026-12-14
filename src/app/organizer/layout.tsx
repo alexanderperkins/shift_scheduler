@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { EventNav, type EventNavItem } from "@/app/organizer/_components/event-nav";
 import { NoAccess } from "@/app/organizer/_components/no-access";
+import { signOutAction } from "@/app/signin/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { EVENT_CATEGORY_LABELS } from "@/lib/domain/event";
 import { managedOrgId, type CurrentUser } from "@/lib/domain/permissions";
@@ -54,6 +56,16 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
           <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
             {roleLabel(user, orgId)}
           </span>
+          <Link href="/signin" className="text-side-text underline-offset-2 hover:text-white hover:underline">
+            Switch role
+          </Link>
+          {user && (
+            <form action={signOutAction}>
+              <button type="submit" className="text-side-text hover:text-white hover:underline">
+                Sign out
+              </button>
+            </form>
+          )}
         </span>
       </header>
       <aside className="border-side-line bg-side p-2 text-side-text md:border-r md:px-2.5 md:py-4">
