@@ -110,11 +110,13 @@ export function buildHomeSummary({
 
   let upcomingShifts: UpcomingShift[] | null = null;
   if (volunteers) {
+    const memberOrgIds = new Set(user.memberships.map((m) => m.orgId));
     const eventsById = new Map(events.map((event) => [event.id, event]));
     upcomingShifts = [];
     for (const shift of upcoming) {
       const event = eventsById.get(shift.eventId);
-      if (!event || !shift.assignedVolunteerIds.includes(user.id)) continue;
+      if (!event || !memberOrgIds.has(event.orgId)) continue;
+      if (!shift.assignedVolunteerIds.includes(user.id)) continue;
       upcomingShifts.push({
         shiftId: shift.id,
         eventId: event.id,
