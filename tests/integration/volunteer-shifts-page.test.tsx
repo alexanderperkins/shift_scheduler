@@ -20,8 +20,12 @@ function rowHtml(html: string, id: string): string {
   return match[0];
 }
 
-const button = (row: string, label: string) =>
-  row.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
+/** True when the row has a ${label} button, and it has the disabled attribute (not just a disabled: class). */
+function isDisabled(row: string, label: string): boolean {
+  const tag = row.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
+  if (!tag) throw new Error(`no ${label} button in row`);
+  return /\sdisabled=""/.test(tag);
+}
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
@@ -52,20 +56,18 @@ describe("volunteer shifts page", () => {
     const html = await render();
 
     const mine = rowHtml(html, "shift-setup");
-    expect(button(mine, "Withdraw")).toBeDefined();
-    expect(button(mine, "Withdraw")).not.toContain("disabled");
+    expect(isDisabled(mine, "Withdraw")).toBe(false);
     expect(mine).toContain("Signed up");
     expect(mine).toMatch(/<input[^>]*type="hidden"[^>]*name="shiftId"[^>]*value="shift-setup"/);
 
     const open = rowHtml(html, "shift-info-booth");
-    expect(button(open, "Sign up")).toBeDefined();
-    expect(button(open, "Sign up")).not.toContain("disabled");
+    expect(isDisabled(open, "Sign up")).toBe(false);
   });
 
   it("disables Sign up on a full shift", async () => {
     const html = await render();
 
-    expect(button(rowHtml(html, "shift-cleanup"), "Sign up")).toContain("disabled");
+    expect(isDisabled(rowHtml(html, "shift-cleanup"), "Sign up")).toBe(true);
   });
 
   it("disables Withdraw and Sign up once a shift has started", async () => {
@@ -74,9 +76,9 @@ describe("volunteer shifts page", () => {
 
     const html = await render();
 
-    expect(button(rowHtml(html, "shift-setup"), "Withdraw")).toContain("disabled");
-    expect(button(rowHtml(html, "shift-info-booth"), "Sign up")).toContain("disabled");
-    expect(button(rowHtml(html, "shift-tickets"), "Withdraw")).toContain("disabled");
+    expect(isDisabled(rowHtml(html, "shift-setup"), "Withdraw")).toBe(true);
+    expect(isDisabled(rowHtml(html, "shift-info-booth"), "Sign up")).toBe(true);
+    expect(isDisabled(rowHtml(html, "shift-tickets"), "Withdraw")).toBe(true);
   });
 
   it("does not show other volunteers' ids", async () => {
