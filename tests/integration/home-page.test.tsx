@@ -214,6 +214,14 @@ describe("SiteNav", () => {
   });
 });
 
+describe("My shifts link", () => {
+  it("points the nav's My shifts link at the volunteer's My Shifts page", () => {
+    const html = renderToStaticMarkup(<SiteNav userName="Ana" managesAnyOrg={false} />);
+
+    expect(html).toMatch(/<a[^>]*href="\/volunteer\/my-shifts"[^>]*>My shifts<\/a>/);
+  });
+});
+
 describe("volunteer shifts link", () => {
   it("links every signed-in user to the shifts they can sign up for", () => {
     const html = renderToStaticMarkup(<SiteNav userName="Ana" managesAnyOrg={false} />);

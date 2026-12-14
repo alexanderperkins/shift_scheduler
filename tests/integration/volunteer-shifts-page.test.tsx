@@ -87,6 +87,12 @@ describe("volunteer shifts page", () => {
     expect(isDisabled(rowHtml(html, "shift-tickets"), "Withdraw")).toBe(true);
   });
 
+  it("links to My Shifts", async () => {
+    const html = await render();
+
+    expect(html).toMatch(/<a[^>]*href="\/volunteer\/my-shifts"[^>]*>My shifts<\/a>/);
+  });
+
   it("does not show other volunteers' ids", async () => {
     const html = await render();
 
