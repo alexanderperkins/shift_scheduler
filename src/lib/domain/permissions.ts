@@ -35,11 +35,6 @@ export function managedOrgId(user: CurrentUser | null): string | null {
   return user?.memberships.find((m) => EVENT_MANAGER_ROLES.includes(m.role))?.orgId ?? null;
 }
 
-/** True when `user` is a volunteer in at least one org, so they may manage their own availability. */
-export function canVolunteer(user: CurrentUser | null): boolean {
-  return user?.memberships.some((m) => m.role === "VOLUNTEER") ?? false;
-}
-
 /** Builds the CurrentUser for a stored user, picking the primary membership for `orgId` and `role`. */
 export function toCurrentUser(record: UserRecord): CurrentUser {
   const primary = [...record.memberships].sort(byPrimary)[0];

@@ -47,11 +47,11 @@ describe("availability page", () => {
     );
   });
 
-  it("shows no windows and no form to an organizer who is not a volunteer", async () => {
+  it("lets an organizer who is not a volunteer set their own availability, without seeing anyone else's", async () => {
     const html = await render("user-organizer");
 
-    expect(html).toContain("Only volunteers can set availability");
-    expect(html).not.toContain("data-window-id");
-    expect(html).not.toContain("Add availability");
+    expect(html).toContain("Add availability");
+    expect(html).not.toContain("Only volunteers");
+    expect(html).not.toContain("avail-ana-fair");
   });
 });

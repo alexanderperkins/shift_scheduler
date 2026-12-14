@@ -4,7 +4,7 @@ import {
   type AvailabilityInputErrors,
   type AvailabilityInputRaw,
 } from "@/lib/domain/availability-input";
-import { canManageEvents, canVolunteer, type CurrentUser } from "@/lib/domain/permissions";
+import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
@@ -44,11 +44,12 @@ export type RemoveAvailabilityResult =
 const FORBIDDEN = { status: "forbidden" } as const;
 
 /**
- * The volunteer every call acts for: always the signed-in user, never an id from the browser,
- * so a volunteer can only read or change their own windows. Null when they may not volunteer.
+ * The person every call acts for: always the signed-in user, never an id from the browser, so
+ * anyone can only read or change their own windows. Any signed-in user may, whether or not they
+ * belong to an org: availability is the person's, not an org's. Null when signed out.
  */
 function volunteerId(deps: AvailabilityDeps): string | null {
-  return deps.user && canVolunteer(deps.user) ? deps.user.id : null;
+  return deps.user?.id ?? null;
 }
 
 function toMyWindow({ id, start, end }: Availability): MyWindow {
@@ -65,7 +66,7 @@ export async function listMyAvailability(deps: AvailabilityDeps): Promise<ListAv
 
 /**
  * Adds a window for the signed-in volunteer, merging it with any of theirs it overlaps or touches.
- * The role is checked before the input, so outsiders see no field errors.
+ * Sign-in is checked before the input, so signed-out visitors see no field errors.
  */
 export async function addAvailability(
   deps: AvailabilityDeps,

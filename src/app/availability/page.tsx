@@ -49,12 +49,15 @@ function WindowList({ windows }: { windows: readonly MyWindow[] }) {
   );
 }
 
-/** A volunteer's own availability windows: list, remove, and add (overlapping windows are merged). */
+/** The signed-in user's own availability windows, with or without an org: list, remove, and add (overlapping windows are merged). */
 export default async function AvailabilityPage() {
   const user = await getCurrentUser();
   if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(AVAILABILITY_PATH)}`);
 
   const result = await listMyAvailability({ user, availability: getAvailabilityRepository() });
+  // Only a signed-out visitor is refused, and they were sent to sign-in above.
+  if (result.status !== "ok")
+    redirect(`/signin?callbackUrl=${encodeURIComponent(AVAILABILITY_PATH)}`);
 
   return (
     <div className="min-h-screen flex-1 bg-ops-bg px-4 pt-6 pb-12 font-sans text-sm text-ops-ink">
@@ -65,25 +68,13 @@ export default async function AvailabilityPage() {
           </Link>
           <h1 className="mt-1 text-xl font-semibold">My availability</h1>
         </div>
-        {result.status === "ok" ? (
-          <>
-            <section className={card} aria-labelledby="h-windows">
-              <h2 id="h-windows" className={`${cardTitle} mb-2`}>
-                When I can work
-              </h2>
-              <WindowList windows={result.windows} />
-            </section>
-            <AvailabilityForm />
-          </>
-        ) : (
-          <section className={card}>
-            <h2 className={cardTitle}>You don&apos;t have access to this page</h2>
-            <p className="mt-2 text-sm text-ops-muted">
-              Only volunteers can set availability. Ask an organizer to add you to their org as a
-              volunteer.
-            </p>
-          </section>
-        )}
+        <section className={card} aria-labelledby="h-windows">
+          <h2 id="h-windows" className={`${cardTitle} mb-2`}>
+            When I can work
+          </h2>
+          <WindowList windows={result.windows} />
+        </section>
+        <AvailabilityForm />
       </main>
     </div>
   );

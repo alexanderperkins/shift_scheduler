@@ -29,7 +29,6 @@ src/lib/volunteer/
 src/lib/domain/
   availability.ts                pure: AvailabilityWindow, isAvailable, planAddWindow
   availability-input.ts          pure: validateAvailabilityInput (boundary validation)
-  permissions.ts                 + canVolunteer(user)
   field-parsing.ts               + parseInstant (moved from shift-input.ts, refactor)
 src/lib/repositories/
   availability-repository.ts     interface
@@ -83,14 +82,14 @@ Rules:
 
 ## Permissions and service: `src/lib/volunteer/availability-service.ts`
 
-- `canVolunteer(user)` in `permissions.ts`: true when the user has a `VOLUNTEER` membership in any org. Signed out is never.
+- **Who (changed 2026-12-14):** any signed-in user can manage their own availability, whether or not they belong to an org, because availability is the person's, not an org's. Signed-out visitors are refused. (The first version required a `VOLUNTEER` membership through `canVolunteer`; that gate and the function were removed.)
 - Every call takes `deps = { user, availability }`. The volunteer id is **always `user.id`**; no function accepts a volunteer id from the browser, so a volunteer can only read or edit their own windows (A01).
 - `listMyAvailability(deps)` returns `Availability[]` or `forbidden`.
 - `addAvailability(deps, raw)`: role check first, then validation, then `planAddWindow` against the user's stored windows, then one repository write. Result: `saved` (with `id` and `mergedCount`) / `invalid` / `forbidden`.
 - `removeAvailability(deps, id)`: role check; the repository deletes only where `id` **and** `volunteerId` match, so another user's id returns `not-found` (we don't reveal that it exists).
 - Only `{ id, start, end }` goes to the page; no other user's data is ever loaded.
 
-**#11 handoff:** the service only reads `user.id` and calls `canVolunteer(user)`. When #11 lands with a different user shape (`{ id, orgId, role }` vs today's `memberships[]`), only `canVolunteer` and `getCurrentUser` need to change.
+**#11 handoff:** the service only reads `user.id`, so only `getCurrentUser` needs to change if the user shape does.
 
 ## Repository
 
@@ -145,7 +144,7 @@ model Availability {
 2. `planAddWindow`: no overlap, overlap, touching, swallowing several, a window fully inside an existing one, other volunteers untouched, inputs not mutated.
 3. Refactor: move `parseInstant` to `field-parsing.ts` (shift-input tests stay green).
 4. `validateAvailabilityInput`: missing, malformed, no offset, end = start, end < start, over 14 days, converts offsets to UTC.
-5. `canVolunteer`.
+5. (removed) `canVolunteer`: any signed-in user may now set their own availability.
 6. In-memory repository, then Prisma repository against a fake client (ownership in `remove`, transaction in `add`).
 7. Service: forbidden for signed out and non-volunteers (checked before validation), invalid input writes nothing, merge, remove only own (another user's id = not-found).
 8. Server Actions and page render.
