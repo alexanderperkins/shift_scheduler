@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DraftPanel } from "@/app/organizer/_components/draft-panel";
 import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
@@ -9,7 +10,12 @@ import { card, cardTitle, primaryButton } from "@/app/organizer/_components/styl
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canManageEvents } from "@/lib/domain/permissions";
 import { summarizeStaffing } from "@/lib/domain/staffing-summary";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import {
+  getDraftRunRepository,
+  getEventRepository,
+  getOrgRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
 import { organizerEventPath } from "@/lib/routes";
 
 // Read on every request so saved changes show up immediately.
@@ -28,7 +34,12 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const shifts = await getShiftRepository().listByEvent(event.id);
+  const [shifts, run, members] = await Promise.all([
+    getShiftRepository().listByEvent(event.id),
+    getDraftRunRepository().latestForEvent(event.id),
+    getOrgRepository().listMembers(event.orgId),
+  ]);
+  const names = new Map(members.map((m) => [m.userId, m.name]));
   const editingId = typeof query.shift === "string" ? query.shift : undefined;
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
   const latestEnd = shifts
@@ -66,6 +77,7 @@ export default async function EventPage({ params, searchParams }: EventPageProps
         <StaffingStats summary={summarizeStaffing(shifts)} />
         <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
       </section>
+      <DraftPanel eventId={event.id} run={run} shifts={shifts} names={names} />
       {formOpen && (
         <div className="max-w-xl">
           <ShiftForm

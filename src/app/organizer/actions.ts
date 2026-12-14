@@ -13,7 +13,17 @@ import {
   type OrganizerDeps,
   type ShiftMutationResult,
 } from "@/lib/organizer/organizer-service";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { getDraftAgent } from "@/lib/ai/get-draft-agent";
+import { draftResultMessage } from "@/lib/organizer/draft-messages";
+import { draftSchedule } from "@/lib/organizer/draft-service";
+import {
+  getAvailabilityRepository,
+  getDraftRunRepository,
+  getEventRepository,
+  getOrgRepository,
+  getShiftRepository,
+  getUserRepository,
+} from "@/lib/repositories";
 
 // Thin wrappers: the role check and validation live in organizer-service.ts. Every argument
 // comes from the browser, so each one is treated as untrusted.
@@ -72,4 +82,33 @@ export async function setShiftCancelledAction(formData: FormData): Promise<void>
   const cancelled = formData.get("cancelled");
   if (cancelled !== "true" && cancelled !== "false") return;
   refreshOn(await setShiftCancelled(await deps(), formData.get("shiftId"), cancelled === "true"));
+}
+
+/** What the Draft schedule button shows after a run. */
+export type DraftActionState = { readonly ok: boolean; readonly message: string } | null;
+
+/**
+ * Drafts a schedule for an event (issue #16). The role check, the drafter and validateDraft run in
+ * draft-service.ts; only the event id comes from the browser. Nothing is shown to volunteers.
+ */
+export async function draftScheduleAction(
+  _previous: DraftActionState,
+  formData: FormData,
+): Promise<DraftActionState> {
+  const result = await draftSchedule(
+    {
+      user: await getCurrentUser(),
+      events: getEventRepository(),
+      shifts: getShiftRepository(),
+      users: getUserRepository(),
+      orgs: getOrgRepository(),
+      availability: getAvailabilityRepository(),
+      drafts: getDraftRunRepository(),
+      agent: getDraftAgent(),
+      now: () => new Date(),
+    },
+    formData.get("eventId"),
+  );
+  if (result.status === "saved") revalidatePath("/organizer", "layout");
+  return { ok: result.status === "saved", message: draftResultMessage(result) };
 }
