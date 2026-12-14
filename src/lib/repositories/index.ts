@@ -1,5 +1,7 @@
 import { getPrismaClient } from "@/lib/db/prisma";
+import type { AttendanceRepository } from "@/lib/repositories/attendance-repository";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+import { createInMemoryAttendanceRepository } from "@/lib/repositories/in-memory-attendance-repository";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
@@ -8,6 +10,7 @@ import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-av
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { seedAttendance } from "@/lib/repositories/seed-attendance";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { seedEvents } from "@/lib/repositories/seed-events";
@@ -16,6 +19,7 @@ import { seedUserRecords } from "@/lib/repositories/seed-users";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
+export type { AttendanceRepository } from "@/lib/repositories/attendance-repository";
 export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
@@ -27,6 +31,7 @@ const cache = globalThis as unknown as {
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
   userRepository?: UserRepository;
+  attendanceRepository?: AttendanceRepository;
 };
 
 /**
@@ -62,4 +67,14 @@ export function getAvailabilityRepository(): AvailabilityRepository {
     ? createPrismaAvailabilityRepository(getPrismaClient())
     : createInMemoryAvailabilityRepository(seedAvailability);
   return cache.availabilityRepository;
+}
+
+/**
+ * The app's attendance repository: always in-memory demo data for now, even with DATABASE_URL set.
+ * #18 adds the Prisma version (and the Attendance table); until then no hours can be confirmed in the
+ * database, so past shifts there show "Pending".
+ */
+export function getAttendanceRepository(): AttendanceRepository {
+  cache.attendanceRepository ??= createInMemoryAttendanceRepository(seedAttendance);
+  return cache.attendanceRepository;
 }
