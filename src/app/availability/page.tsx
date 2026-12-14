@@ -7,9 +7,14 @@ import { AvailabilityForm } from "@/app/availability/_components/availability-fo
 import { LocalRange } from "@/app/availability/_components/local-range";
 import { card, cardTitle, smallDangerButton } from "@/app/organizer/_components/styles";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { getAvailabilityRepository } from "@/lib/repositories";
+import {
+  getAvailabilityRepository,
+  getEventRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
 import { AVAILABILITY_PATH } from "@/lib/routes";
 import { listMyAvailability, type MyWindow } from "@/lib/volunteer/availability-service";
+import { listMyOccupiedShifts } from "@/lib/volunteer/occupied-service";
 
 // The windows come from the current user and the database, so never prerender.
 export const dynamic = "force-dynamic";
@@ -60,6 +65,12 @@ export default async function AvailabilityPage() {
   if (result.status !== "ok")
     redirect(`/signin?callbackUrl=${encodeURIComponent(AVAILABILITY_PATH)}`);
 
+  const occupied = await listMyOccupiedShifts({
+    user,
+    events: getEventRepository(),
+    shifts: getShiftRepository(),
+  });
+
   return (
     <div className="min-h-screen flex-1 bg-ops-bg px-4 pt-6 pb-12 font-sans text-sm text-ops-ink">
       <main className="mx-auto grid max-w-5xl gap-4">
@@ -69,7 +80,7 @@ export default async function AvailabilityPage() {
           </Link>
           <h1 className="mt-1 text-xl font-semibold">My availability</h1>
         </div>
-        <AvailabilityCalendar windows={result.windows} />
+        <AvailabilityCalendar windows={result.windows} occupied={occupied} />
         <section className={card} aria-labelledby="h-windows">
           <h2 id="h-windows" className={`${cardTitle} mb-2`}>
             All my windows

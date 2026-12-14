@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition, type PointerEvent } from "react";
 import { addAvailabilityAction, removeAvailabilityAction } from "@/app/availability/actions";
+import { OccupiedBlocks } from "@/app/availability/_components/occupied-blocks";
 import { banner, button, card, cardTitle } from "@/app/organizer/_components/styles";
 import { useInBrowser } from "@/app/organizer/_components/use-in-browser";
 import {
@@ -11,6 +12,7 @@ import {
   offsetToMinute,
   type MinuteRange,
 } from "@/lib/domain/availability-grid";
+import type { OccupiedShift } from "@/lib/domain/occupied-shifts";
 import { localDay, minuteToIso, startOfLocalWeek, type LocalDay } from "@/lib/format/week";
 
 /** One pixel per minute: a day column is 1440px tall, so dragging picks single minutes. */
@@ -35,17 +37,23 @@ function savedText(mergedCount: number): string {
   return `Added and merged with ${mergedCount} overlapping window${mergedCount === 1 ? "" : "s"}.`;
 }
 
+type CalendarProps = {
+  readonly windows: readonly CalendarWindow[];
+  /** Shifts the user is signed up for, drawn as read-only "Occupied" blocks. */
+  readonly occupied?: readonly OccupiedShift[];
+};
+
 /**
- * Week calendar of the signed-in user's availability. Drag down a day to add a window: times move
+ * Week calendar of the signed-in user's availability, with the shifts they are signed up for marked occupied. Drag down a day to add a window: times move
  * by the minute and snap lightly to :00 and :30. Click × on a window to remove it. Times are local;
  * the calendar renders only in the browser because it depends on the browser's time zone.
  */
-export function AvailabilityCalendar({ windows }: { windows: readonly CalendarWindow[] }) {
+export function AvailabilityCalendar({ windows, occupied = [] }: CalendarProps) {
   const inBrowser = useInBrowser();
   return (
     <section className={card} aria-labelledby="h-calendar">
       {inBrowser ? (
-        <Calendar windows={windows} />
+        <Calendar windows={windows} occupied={occupied} />
       ) : (
         <>
           <h2 id="h-calendar" className={cardTitle}>
@@ -58,7 +66,7 @@ export function AvailabilityCalendar({ windows }: { windows: readonly CalendarWi
   );
 }
 
-function Calendar({ windows }: { windows: readonly CalendarWindow[] }) {
+function Calendar({ windows, occupied = [] }: CalendarProps) {
   const [weekStart, setWeekStart] = useState(() => startOfLocalWeek(new Date()));
   const [drag, setDrag] = useState<Drag | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -160,7 +168,8 @@ function Calendar({ windows }: { windows: readonly CalendarWindow[] }) {
       </div>
       <p className="mb-2 text-xs text-ops-muted">
         Drag down a day to add when you can work. Times move by the minute and snap to the hour and
-        half hour. Times are in your local time zone.
+        half hour. Striped blocks are shifts you&apos;re signed up for. Times are in your local time
+        zone.
       </p>
       {message?.kind === "error" && (
         <p role="alert" className={banner}>
@@ -255,6 +264,13 @@ function Calendar({ windows }: { windows: readonly CalendarWindow[] }) {
                         </button>
                       </div>
                     ))}
+
+                    <OccupiedBlocks
+                      shifts={occupied}
+                      dayStartMs={day.startMs}
+                      dayEndMs={day.endMs}
+                      pxPerMinute={PX_PER_MINUTE}
+                    />
 
                     {preview && drag?.dayIndex === dayIndex && (
                       <div

@@ -26,8 +26,8 @@ async function deps(): Promise<VolunteerDeps> {
 /** Refreshes every page that shows assignments or staffing, after a successful change only. */
 function refresh(): void {
   revalidatePath("/volunteer", "layout");
-  revalidatePath("/shifts");
   revalidatePath("/organizer", "layout");
+  revalidatePath("/availability");
 }
 
 export async function signUpAction(

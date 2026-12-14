@@ -11,7 +11,7 @@ import { ROLE_LABELS } from "@/lib/format/role-label";
 import {
   AVAILABILITY_PATH,
   CREATE_ORG_PATH,
-  MY_SHIFTS_PATH,
+  VOLUNTEER_SHIFTS_PATH,
   orgAdminPath,
   organizerEventPath,
 } from "@/lib/routes";
@@ -207,7 +207,7 @@ export function HomeView({ summary, formatOptions }: HomeViewProps) {
             <h2 id="shifts-heading" className={sectionHeading}>
               My upcoming shifts
             </h2>
-            <Link href={MY_SHIFTS_PATH} className="text-sm font-medium text-[#0f766e]">
+            <Link href={VOLUNTEER_SHIFTS_PATH} className="text-sm font-medium text-[#0f766e]">
               See all
             </Link>
           </div>
