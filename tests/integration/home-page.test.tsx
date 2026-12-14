@@ -72,6 +72,32 @@ describe("home page (/)", () => {
     expect(html).not.toContain("Events I manage");
     expect(html).not.toMatch(linkTo("/organizer/dashboard"));
   });
+
+  it("asks a volunteer with no upcoming availability to add some", async () => {
+    getSessionUserId.mockResolvedValue("vol-cho");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).toContain("Add your availability");
+    expect(html).toMatch(linkTo(AVAILABILITY_PATH));
+  });
+
+  it("does not ask a volunteer who has upcoming availability", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).not.toContain("Add your availability");
+  });
+
+  it("asks again once all of the volunteer's windows have ended", async () => {
+    vi.setSystemTime(new Date("2027-05-01T00:00:00.000Z"));
+    getSessionUserId.mockResolvedValue("vol-ana");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).toContain("Add your availability");
+  });
 });
 
 describe("HomeView", () => {
@@ -177,11 +203,5 @@ describe("SiteNav", () => {
     expect(volunteer).not.toMatch(linkTo("/organizer/dashboard"));
     expect(volunteer).toMatch(linkTo(MY_SHIFTS_PATH));
     expect(volunteer).toContain("Sign out");
-  });
-
-  it("links volunteers to their availability", () => {
-    const html = renderToStaticMarkup(<Home />);
-
-    expect(html).toMatch(/<a[^>]*href="\/availability"[^>]*>My availability<\/a>/);
   });
 });

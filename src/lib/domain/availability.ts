@@ -96,3 +96,12 @@ export function planAddWindow(
     absorbedIds: candidates.filter((c) => absorbed.has(c.id)).map((c) => c.id),
   };
 }
+
+/** True when `volunteerId` has a window that ends after `now`, so organizers can still schedule them in it. */
+export function hasUpcomingAvailability(
+  _windows: readonly AvailabilityWindow[],
+  _volunteerId: string,
+  _now: string,
+): boolean {
+  throw new Error("not implemented");
+}

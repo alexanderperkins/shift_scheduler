@@ -25,7 +25,7 @@ const theirs: Availability = {
 };
 
 function user(role: Role, id = "vol-a"): CurrentUser {
-  return { id, name: "Test User", memberships: [{ orgId: "org-1", role }] };
+  return { id, name: "Test User", memberships: [{ orgId: "org-1", role }], orgId: "org-1", role };
 }
 
 function setup(currentUser: CurrentUser | null, seed: Availability[] = []) {

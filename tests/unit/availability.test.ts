@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasUpcomingAvailability,
   isAvailable,
   planAddWindow,
   type Availability,
@@ -165,5 +166,33 @@ describe("planAddWindow", () => {
     const copies = structuredClone({ existing, added });
     planAddWindow(existing, added);
     expect({ existing, added }).toEqual(copies);
+  });
+});
+
+describe("hasUpcomingAvailability", () => {
+  const now = at("12:00");
+
+  it("is true when one of the volunteer's windows ends after now", () => {
+    expect(hasUpcomingAvailability([w("08:00", "09:00"), w("11:00", "12:01")], "vol-a", now)).toBe(
+      true,
+    );
+  });
+
+  it("is true for a window that is still to come", () => {
+    expect(hasUpcomingAvailability([w("13:00", "14:00")], "vol-a", now)).toBe(true);
+  });
+
+  it("is false when every window ended at or before now", () => {
+    expect(hasUpcomingAvailability([w("08:00", "09:00"), w("11:00", "12:00")], "vol-a", now)).toBe(
+      false,
+    );
+  });
+
+  it("ignores other volunteers' windows", () => {
+    expect(hasUpcomingAvailability([w("13:00", "14:00", "vol-b")], "vol-a", now)).toBe(false);
+  });
+
+  it("is false with no windows", () => {
+    expect(hasUpcomingAvailability([], "vol-a", now)).toBe(false);
   });
 });

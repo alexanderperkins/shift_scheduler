@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath }));
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
 
 const { addAvailabilityAction, removeAvailabilityAction } =
   await import("@/app/availability/actions");
@@ -17,12 +19,19 @@ function removeForm(id: string): FormData {
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
-  vi.stubEnv("DEMO_USER_ROLE", "VOLUNTEER");
+  getSessionUserId.mockResolvedValue("vol-ana");
   revalidatePath.mockClear();
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("availability Server Actions", () => {
+  it("is forbidden for a signed-out visitor", async () => {
+    getSessionUserId.mockResolvedValue(null);
+
+    expect(await addAvailabilityAction(window)).toEqual({ status: "forbidden" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("adds a window for the signed-in volunteer and refreshes the page", async () => {
     const result = await addAvailabilityAction(window);
 
@@ -71,7 +80,7 @@ describe("availability Server Actions", () => {
   });
 
   it("is forbidden for an organizer who is not a volunteer", async () => {
-    vi.stubEnv("DEMO_USER_ROLE", "ORGANIZER");
+    getSessionUserId.mockResolvedValue("user-organizer");
 
     expect(await addAvailabilityAction(window)).toEqual({ status: "forbidden" });
     await removeAvailabilityAction(removeForm("avail-ana-fair"));
