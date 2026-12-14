@@ -3,14 +3,17 @@ import type { Shift } from "@/lib/domain/shift";
 export type WithdrawBlockReason = "unknown-shift" | "not-assigned" | "shift-started";
 
 export type WithdrawCheck =
-  | { readonly allowed: true }
-  | { readonly allowed: false; readonly reason: WithdrawBlockReason };
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: WithdrawBlockReason };
 
 /**
  * Applies the withdraw rules: a volunteer may leave a shift they are on until it starts.
  * Cancelled shifts may be left too. `now` is an ISO 8601 UTC string, injected so callers and tests control the clock.
  */
-export function checkWithdraw(shift: Shift | null, volunteerId: string, now: string): WithdrawCheck {
+export function checkWithdraw(
+  shift: Shift | null,
+  volunteerId: string,
+  now: string,
+): WithdrawCheck {
   if (!shift) return { allowed: false, reason: "unknown-shift" };
   if (!shift.assignedVolunteerIds.includes(volunteerId)) {
     return { allowed: false, reason: "not-assigned" };

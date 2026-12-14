@@ -242,7 +242,11 @@ describe("Prisma ShiftRepository signUp and withdraw", () => {
       ["shift.findUnique", { where: { id: "s1" }, include: withAssignments }],
       [
         "shift.findMany",
-        { where: { assignments: { some: { userId: "vol-a" } } }, orderBy: byStart, include: withAssignments },
+        {
+          where: { assignments: { some: { userId: "vol-a" } } },
+          orderBy: byStart,
+          include: withAssignments,
+        },
       ],
       ["shiftAssignment.create", { data: { shiftId: "s1", userId: "vol-a" } }],
     ]);

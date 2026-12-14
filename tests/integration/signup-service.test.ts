@@ -70,7 +70,11 @@ describe("signUpForShift", () => {
   });
 
   it.each([
-    ["an overlapping shift", "overlap", { status: "blocked", reason: "overlap", conflictingShiftIds: ["mine"] }],
+    [
+      "an overlapping shift",
+      "overlap",
+      { status: "blocked", reason: "overlap", conflictingShiftIds: ["mine"] },
+    ],
     ["a full shift", "full", { status: "blocked", reason: "shift-full" }],
     ["a cancelled shift", "cancelled", { status: "blocked", reason: "shift-cancelled" }],
     ["a shift they are already on", "mine", { status: "blocked", reason: "already-assigned" }],
@@ -85,7 +89,10 @@ describe("signUpForShift", () => {
   it("blocks a shift that has started, using the injected clock", async () => {
     const { deps, assigned } = setup(volunteer(ME, "org-1"), new Date(`${DAY}T13:00:00.000Z`));
 
-    expect(await signUpForShift(deps, "open")).toEqual({ status: "blocked", reason: "shift-started" });
+    expect(await signUpForShift(deps, "open")).toEqual({
+      status: "blocked",
+      reason: "shift-started",
+    });
     expect(await assigned("open")).toEqual([]);
   });
 
@@ -166,9 +173,12 @@ describe("withdrawFromShift", () => {
     expect(await assigned("mine")).toEqual([ME]);
   });
 
-  it.each([["missing"], [""], [undefined]])("reports not-found for shift id %j", async (shiftId) => {
-    const { deps } = setup();
+  it.each([["missing"], [""], [undefined]])(
+    "reports not-found for shift id %j",
+    async (shiftId) => {
+      const { deps } = setup();
 
-    expect(await withdrawFromShift(deps, shiftId)).toEqual({ status: "not-found" });
-  });
+      expect(await withdrawFromShift(deps, shiftId)).toEqual({ status: "not-found" });
+    },
+  );
 });

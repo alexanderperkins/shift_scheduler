@@ -95,7 +95,11 @@ function toColumns(input: ShiftInput): ShiftColumns {
  * maxStaff race). Always User first, then Shift, so two transactions can't deadlock.
  * Returns false when the shift does not exist.
  */
-async function lockVolunteerAndShift(tx: AssignmentTx, volunteerId: string, shiftId: string): Promise<boolean> {
+async function lockVolunteerAndShift(
+  tx: AssignmentTx,
+  volunteerId: string,
+  shiftId: string,
+): Promise<boolean> {
   const users = await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${volunteerId} FOR UPDATE`;
   if (!Array.isArray(users) || users.length === 0) throw new Error(`User ${volunteerId} not found`);
   const shifts = await tx.$queryRaw`SELECT "id" FROM "Shift" WHERE "id" = ${shiftId} FOR UPDATE`;

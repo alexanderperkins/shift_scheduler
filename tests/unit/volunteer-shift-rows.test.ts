@@ -65,7 +65,12 @@ describe("volunteerShiftRows", () => {
 
   it("never reports fewer than zero spots for an overstaffed shift", () => {
     const [row] = volunteerShiftRows(
-      [makeShift("s1", "2026-12-05T13:00:00.000Z", { maxStaff: 1, assignedVolunteerIds: ["b", "c"] })],
+      [
+        makeShift("s1", "2026-12-05T13:00:00.000Z", {
+          maxStaff: 1,
+          assignedVolunteerIds: ["b", "c"],
+        }),
+      ],
       events,
       ME,
       NOW,

@@ -42,7 +42,13 @@ describe("volunteer shifts page", () => {
   it("lists the org's non-cancelled shifts with event names, times and spots left", async () => {
     const html = await render();
 
-    for (const id of ["shift-setup", "shift-tickets", "shift-info-booth", "shift-cleanup", "shift-sorting"]) {
+    for (const id of [
+      "shift-setup",
+      "shift-tickets",
+      "shift-info-booth",
+      "shift-cleanup",
+      "shift-sorting",
+    ]) {
       expect(html).toContain(`data-shift-id="${id}"`);
     }
     expect(html).not.toContain('data-shift-id="shift-delivery"');

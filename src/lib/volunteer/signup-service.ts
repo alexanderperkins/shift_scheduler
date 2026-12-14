@@ -77,7 +77,11 @@ export async function withdrawFromShift(
 ): Promise<WithdrawResult> {
   const auth = await authorize(deps, shiftId);
   if ("status" in auth) return auth;
-  const check = await deps.shifts.withdraw(auth.shiftId, auth.volunteerId, deps.now().toISOString());
+  const check = await deps.shifts.withdraw(
+    auth.shiftId,
+    auth.volunteerId,
+    deps.now().toISOString(),
+  );
   if (check.allowed) return { status: "withdrawn", shiftId: auth.shiftId };
   if (check.reason === "unknown-shift") return NOT_FOUND;
   return { status: "blocked", reason: check.reason };

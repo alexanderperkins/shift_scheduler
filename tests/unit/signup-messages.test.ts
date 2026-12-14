@@ -6,7 +6,10 @@ describe("signupResultMessage", () => {
   it.each<[SignupResult | WithdrawResult, string]>([
     [{ status: "signed-up", shiftId: "s1" }, "You're signed up."],
     [{ status: "withdrawn", shiftId: "s1" }, "You've withdrawn from this shift."],
-    [{ status: "blocked", reason: "overlap", conflictingShiftIds: ["s2"] }, "This overlaps a shift you're already on."],
+    [
+      { status: "blocked", reason: "overlap", conflictingShiftIds: ["s2"] },
+      "This overlaps a shift you're already on.",
+    ],
     [{ status: "blocked", reason: "shift-full" }, "This shift is full."],
     [{ status: "blocked", reason: "shift-cancelled" }, "This shift was cancelled."],
     [{ status: "blocked", reason: "shift-started" }, "This shift has already started."],

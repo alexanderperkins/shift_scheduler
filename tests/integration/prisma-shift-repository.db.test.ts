@@ -61,7 +61,9 @@ describe.skipIf(!url)("Prisma ShiftRepository against PostgreSQL", () => {
 
       expect(results.filter((r) => r.allowed)).toHaveLength(1);
       expect(
-        await prisma.shiftAssignment.count({ where: { userId: "vol-eli", shiftId: { in: [a, b] } } }),
+        await prisma.shiftAssignment.count({
+          where: { userId: "vol-eli", shiftId: { in: [a, b] } },
+        }),
       ).toBe(1);
     });
   });

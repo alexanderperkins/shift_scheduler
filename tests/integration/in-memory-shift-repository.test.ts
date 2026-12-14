@@ -186,12 +186,22 @@ describe("in-memory ShiftRepository signUp and withdraw", () => {
   });
 
   it.each([
-    ["an overlapping shift", "new", NOW, { allowed: false, reason: "overlap", conflictingShiftIds: ["mine"] }],
+    [
+      "an overlapping shift",
+      "new",
+      NOW,
+      { allowed: false, reason: "overlap", conflictingShiftIds: ["mine"] },
+    ],
     ["a full shift", "full", NOW, { allowed: false, reason: "shift-full" }],
     ["a cancelled shift", "cancelled", NOW, { allowed: false, reason: "shift-cancelled" }],
     ["a shift they are already on", "mine", NOW, { allowed: false, reason: "already-assigned" }],
     ["an unknown shift", "missing", NOW, { allowed: false, reason: "unknown-shift" }],
-    ["a shift that has started", "new", `${DAY}T14:00:00.000Z`, { allowed: false, reason: "shift-started" }],
+    [
+      "a shift that has started",
+      "new",
+      `${DAY}T14:00:00.000Z`,
+      { allowed: false, reason: "shift-started" },
+    ],
   ])("blocks %s and changes nothing", async (_label, shiftId, now, expected) => {
     const repo = createInMemoryShiftRepository([
       shiftAt("mine", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
@@ -249,12 +259,15 @@ describe("in-memory ShiftRepository signUp and withdraw", () => {
     ["once the shift has started", "s1", "vol-a", `${DAY}T13:00:00.000Z`, "shift-started"],
     ["when the volunteer is not on the shift", "s1", "vol-z", NOW, "not-assigned"],
     ["for an unknown shift", "missing", "vol-a", NOW, "unknown-shift"],
-  ])("blocks withdrawing %s and changes nothing", async (_label, shiftId, volunteerId, now, reason) => {
-    const repo = createInMemoryShiftRepository([
-      shiftAt("s1", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
-    ]);
+  ])(
+    "blocks withdrawing %s and changes nothing",
+    async (_label, shiftId, volunteerId, now, reason) => {
+      const repo = createInMemoryShiftRepository([
+        shiftAt("s1", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] }),
+      ]);
 
-    expect(await repo.withdraw(shiftId, volunteerId, now)).toEqual({ allowed: false, reason });
-    expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-a"]);
-  });
+      expect(await repo.withdraw(shiftId, volunteerId, now)).toEqual({ allowed: false, reason });
+      expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-a"]);
+    },
+  );
 });
