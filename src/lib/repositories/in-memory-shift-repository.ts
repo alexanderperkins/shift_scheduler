@@ -57,5 +57,11 @@ export function createInMemoryShiftRepository(
     async setCancelled(id, cancelled) {
       return replace(id, (shift) => ({ ...shift, cancelled }));
     },
+    async signUp(shiftId, volunteerId, now) {
+      throw new Error(`not implemented: signUp(${shiftId}, ${volunteerId}, ${now})`);
+    },
+    async withdraw(shiftId, volunteerId, now) {
+      throw new Error(`not implemented: withdraw(${shiftId}, ${volunteerId}, ${now})`);
+    },
   };
 }

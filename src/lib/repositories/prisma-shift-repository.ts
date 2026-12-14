@@ -23,8 +23,29 @@ const order = [{ start: "asc" }, { id: "asc" }] satisfies Prisma.ShiftOrderByWit
 
 type ShiftColumns = { start: Date; end: Date; minStaff: number; maxStaff: number };
 
+/** The slice of a Prisma interactive-transaction client that signUp and withdraw use. */
+export interface AssignmentTx {
+  /** Tagged-template raw query: values are sent as parameters, never spliced into the SQL. */
+  $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown>;
+  shift: {
+    findUnique(args: { where: { id: string }; include: typeof include }): Promise<ShiftRow | null>;
+    findMany(args: {
+      where: { assignments: { some: { userId: string } } };
+      orderBy: typeof order;
+      include: typeof include;
+    }): Promise<ShiftRow[]>;
+  };
+  shiftAssignment: {
+    create(args: { data: { shiftId: string; userId: string } }): Promise<unknown>;
+    delete(args: {
+      where: { shiftId_userId: { shiftId: string; userId: string } };
+    }): Promise<unknown>;
+  };
+}
+
 /** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
 export interface ShiftRowSource {
+  $transaction<T>(fn: (tx: AssignmentTx) => Promise<T>): Promise<T>;
   shift: {
     findMany(args: {
       where?: { eventId: string };
@@ -88,6 +109,12 @@ export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository
     },
     async setCancelled(id, cancelled) {
       return toShift(await db.shift.update({ where: { id }, data: { cancelled }, include }));
+    },
+    async signUp(shiftId, volunteerId, now) {
+      throw new Error(`not implemented: signUp(${shiftId}, ${volunteerId}, ${now})`);
+    },
+    async withdraw(shiftId, volunteerId, now) {
+      throw new Error(`not implemented: withdraw(${shiftId}, ${volunteerId}, ${now})`);
     },
   };
 }
