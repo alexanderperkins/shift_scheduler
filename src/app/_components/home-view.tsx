@@ -8,6 +8,7 @@ import {
   CREATE_ORG_PATH,
   MY_SHIFTS_PATH,
   ORGANIZER_DASHBOARD_PATH,
+  orgAdminPath,
   organizerEventPath,
 } from "@/lib/routes";
 
@@ -19,6 +20,8 @@ type HomeViewProps = {
 
 const card = "rounded-[14px] border border-[#e5e5e0] bg-white";
 const sectionHeading = "m-0 text-[19px] font-semibold";
+const secondaryButton =
+  "inline-block rounded-lg border border-[#d4d4cd] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a1a1a] hover:bg-[#f1f1ec]";
 const primaryButton =
   "inline-block rounded-lg bg-[#0f766e] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#115e59]";
 
@@ -39,9 +42,16 @@ function OrgCard({
         <span className="rounded-full bg-[#e6f2f0] px-2 py-0.5 text-xs font-semibold text-[#0f5f58]">
           {ROLE_LABELS[org.role]}
         </span>
-        <Link href={ORGANIZER_DASHBOARD_PATH} className={primaryButton}>
-          Open dashboard
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {org.role === "ORG_ADMIN" && (
+            <Link href={orgAdminPath(org.orgId)} className={secondaryButton}>
+              Manage members
+            </Link>
+          )}
+          <Link href={ORGANIZER_DASHBOARD_PATH} className={primaryButton}>
+            Open dashboard
+          </Link>
+        </div>
       </div>
 
       {(org.understaffedCount > 0 || org.conflictCount > 0) && (

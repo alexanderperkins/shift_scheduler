@@ -16,5 +16,5 @@ export const proxy = auth((request) => {
 });
 
 export const config = {
-  matcher: ["/organizer/:path*"],
+  matcher: ["/organizer/:path*", "/orgs/:path*"],
 };

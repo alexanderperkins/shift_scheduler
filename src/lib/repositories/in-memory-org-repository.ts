@@ -13,7 +13,7 @@ export type InMemoryOrgRepository = OrgRepository & {
   membershipsOf(userId: string): Membership[];
 };
 
-type StoredInvite = InviteRecord & { readonly tokenHash: string };
+type StoredInvite = InviteRecord & { readonly tokenHash: string; readonly createdById: string };
 
 const UNNAMED = "Unnamed user";
 
@@ -40,8 +40,9 @@ export function createInMemoryOrgRepository(
     for (const m of user.memberships) addMember(m.orgId, user.id, m.role);
   }
 
-  function toRecord({ tokenHash: _tokenHash, ...invite }: StoredInvite): InviteRecord {
-    return invite;
+  function toRecord(invite: StoredInvite): InviteRecord {
+    const { id, orgId, role, expiresAt, usedAt } = invite;
+    return { id, orgId, role, expiresAt, usedAt };
   }
 
   return {
@@ -69,7 +70,7 @@ export function createInMemoryOrgRepository(
     async removeMember(orgId, userId) {
       memberships.delete(key(orgId, userId));
     },
-    async createInvite({ createdById: _createdById, ...input }) {
+    async createInvite(input) {
       const invite: StoredInvite = { id: `invite-${nextId++}`, ...input, usedAt: null };
       invites.set(invite.id, invite);
       return toRecord(invite);
