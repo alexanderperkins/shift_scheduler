@@ -14,6 +14,7 @@ function makeRow(id: string, overrides: Partial<EventRow> = {}): EventRow {
     address: null,
     description: null,
     link: null,
+    status: "DRAFT",
     ...overrides,
   };
 }
@@ -26,6 +27,7 @@ const eventColumns = {
   address: true,
   description: true,
   link: true,
+  status: true,
 };
 
 function fakeSource(rows: EventRow[]): EventRowSource & { calls: unknown[] } {
@@ -48,6 +50,10 @@ function fakeSource(rows: EventRow[]): EventRowSource & { calls: unknown[] } {
       async update(args) {
         calls.push(args);
         return makeRow(args.where.id, { ...args.data });
+      },
+      async updateMany(args) {
+        calls.push(args);
+        return { count: 1 };
       },
     },
   };
@@ -99,5 +105,13 @@ describe("Prisma EventRepository", () => {
     await createPrismaEventRepository(source).update("e1", input);
 
     expect(source.calls).toEqual([{ where: { id: "e1" }, data: input, select: eventColumns }]);
+  });
+
+  it("publishes an event by setting its status", async () => {
+    const source = fakeSource([]);
+
+    await createPrismaEventRepository(source).publish("e1");
+
+    expect(source.calls).toEqual([{ where: { id: "e1" }, data: { status: "PUBLISHED" } }]);
   });
 });

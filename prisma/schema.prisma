@@ -216,7 +216,7 @@ model Availability {
 /// `RejectedAssignment` (src/lib/domain/draft.ts). createdById is a plain user id, not a relation,
 /// so the shared User model stays unchanged.
 model DraftRun {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   eventId      String
   createdById  String
   model        String
@@ -224,9 +224,53 @@ model DraftRun {
   outputTokens Int
   accepted     Json
   rejected     Json
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  /// Set when the draft was published as invitations (issue #17).
+  publishedAt  DateTime? @db.Timestamptz(3)
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId, createdAt])
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+/// An organizer's invitation for a volunteer to work a shift (issue #17), from a published draft or
+/// by hand. The volunteer is only on the shift (a ShiftAssignment row) once they accept. Pending
+/// invitations hold a spot. Mirrors `ShiftInvitation` in src/lib/domain/invitation.ts. shiftId,
+/// volunteerId and invitedById are plain ids, not relations, so the shared User and Shift models
+/// stay unchanged. The migration adds a partial unique index: one PENDING row per (shift, volunteer).
+model ShiftInvitation {
+  id          String           @id @default(cuid())
+  shiftId     String
+  volunteerId String
+  invitedById String
+  status      InvitationStatus @default(PENDING)
+  createdAt   DateTime         @db.Timestamptz(3)
+  respondedAt DateTime?        @db.Timestamptz(3)
+
+  @@index([volunteerId, createdAt])
+  @@index([status, shiftId])
+}
+
+enum NotificationKind {
+  SHIFT_REMOVED
+}
+
+/// A read-only notice for a user (issue #17): for now only "you were removed from a shift".
+/// userId, shiftId and actorId are plain ids, like ShiftInvitation's.
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  kind      NotificationKind
+  shiftId   String
+  actorId   String
+  read      Boolean          @default(false)
+  createdAt DateTime         @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
 }

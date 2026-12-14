@@ -10,4 +10,6 @@ export interface EventRepository {
   create(orgId: string, input: EventInput): Promise<OrgEvent>;
   /** Changes name, category and address. The org never changes. */
   update(id: string, input: EventInput): Promise<OrgEvent>;
+  /** Sets the event's status to PUBLISHED (#17). */
+  publish(id: string): Promise<void>;
 }

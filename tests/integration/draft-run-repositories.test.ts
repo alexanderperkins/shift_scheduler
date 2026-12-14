@@ -80,6 +80,10 @@ function fakeSource(found: DraftRunRow | null) {
         calls.push({ method: "findFirst", args });
         return found;
       },
+      async update(args) {
+        calls.push({ method: "update", args });
+        return {};
+      },
     },
   };
   return { source, calls };
@@ -130,5 +134,33 @@ describe("Prisma DraftRunRepository", () => {
 
     expect(run?.accepted).toEqual([{ shiftId: "s1", volunteerId: "vol-a", reason: "ok" }]);
     expect(run?.rejected).toEqual([]);
+  });
+
+  it("saves edited proposals and the publish time", async () => {
+    const { source, calls } = fakeSource(null);
+    const repo = createPrismaDraftRunRepository(source);
+
+    await repo.saveAccepted("run-1", [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }]);
+    await repo.markPublished("run-1", "2026-12-14T12:00:00.000Z");
+
+    expect(calls.map((c) => c.args)).toEqual([
+      {
+        where: { id: "run-1" },
+        data: { accepted: [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }] },
+      },
+      { where: { id: "run-1" }, data: { publishedAt: new Date("2026-12-14T12:00:00.000Z") } },
+    ]);
+  });
+
+  it("reads the publish time back", async () => {
+    const row = {
+      ...rowFrom(newRun("evt-1", "2026-12-14T10:00:00.000Z")),
+      publishedAt: new Date("2026-12-14T12:00:00.000Z"),
+    };
+    const { source } = fakeSource(row);
+
+    expect(
+      (await createPrismaDraftRunRepository(source).latestForEvent("evt-1"))?.publishedAt,
+    ).toBe("2026-12-14T12:00:00.000Z");
   });
 });

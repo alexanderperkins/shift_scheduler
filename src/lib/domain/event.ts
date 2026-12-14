@@ -38,4 +38,9 @@ export type OrgEvent = {
   readonly description?: string | null;
   /** Optional http(s) link to more information, opened in a new tab. */
   readonly link?: string | null;
+  /** DRAFT until a schedule is published (#17). Missing on fixtures that predate it. */
+  readonly status?: EventStatus;
 };
+
+/** Mirrors the `EventStatus` enum in prisma/schema.prisma. */
+export type EventStatus = "DRAFT" | "PUBLISHED";
