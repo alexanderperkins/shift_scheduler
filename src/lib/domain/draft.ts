@@ -13,7 +13,12 @@ export type ProposedAssignment = {
  * Why a proposed assignment was rejected: the manual signup rules, plus availability, plus
  * "not-volunteer" for anyone who is not a volunteer of the event's org.
  */
-export type DraftRejectionReason = SignupBlockReason | "not-volunteer" | "not-available";
+export type DraftRejectionReason =
+  | SignupBlockReason
+  | "not-volunteer"
+  | "not-available"
+  /** Set by planInvitations (#17): their invitation to this shift is still open. */
+  | "already-invited";
 
 export type RejectedAssignment = ProposedAssignment & {
   readonly rejection: DraftRejectionReason;
