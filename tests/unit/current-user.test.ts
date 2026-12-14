@@ -24,7 +24,10 @@ describe("getCurrentUser", () => {
     expect(await getCurrentUser()).toEqual({
       id: "user-organizer",
       name: "Olivia Organizer",
-      memberships: [{ orgId: "org-demo", role: "ORGANIZER" }],
+      memberships: [
+        { orgId: "org-demo", role: "ORGANIZER" },
+        { orgId: "org-draft-test", role: "ORGANIZER" },
+      ],
       orgId: "org-demo",
       role: "ORGANIZER",
     });

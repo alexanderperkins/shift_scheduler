@@ -19,6 +19,12 @@ import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
+import {
+  DRAFT_DEMO_ORG,
+  draftDemoAvailability,
+  draftDemoEvents,
+  draftDemoShifts,
+} from "@/lib/repositories/seed-draft-demo";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
 import { seedInvites } from "@/lib/repositories/seed-invites";
@@ -52,7 +58,7 @@ const cache = globalThis as unknown as {
 export function getShiftRepository(): ShiftRepository {
   cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
-    : createInMemoryShiftRepository(seedShifts);
+    : createInMemoryShiftRepository([...seedShifts, ...draftDemoShifts]);
   return cache.shiftRepository;
 }
 
@@ -67,7 +73,7 @@ export function getUserRepository(): UserRepository {
 /** Without a database, orgs and memberships live in one in-memory store that the user repository also reads. */
 function inMemoryOrgs(): InMemoryOrgRepository {
   cache.inMemoryOrgRepository ??= createInMemoryOrgRepository(
-    [DEMO_ORG],
+    [DEMO_ORG, DRAFT_DEMO_ORG],
     seedUserRecords,
     seedInvites,
   );
@@ -86,7 +92,7 @@ export function getOrgRepository(): OrgRepository {
 export function getEventRepository(): EventRepository {
   cache.eventRepository ??= process.env.DATABASE_URL
     ? createPrismaEventRepository(getPrismaClient())
-    : createInMemoryEventRepository(seedEvents);
+    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents]);
   return cache.eventRepository;
 }
 
@@ -94,7 +100,7 @@ export function getEventRepository(): EventRepository {
 export function getAvailabilityRepository(): AvailabilityRepository {
   cache.availabilityRepository ??= process.env.DATABASE_URL
     ? createPrismaAvailabilityRepository(getPrismaClient())
-    : createInMemoryAvailabilityRepository(seedAvailability);
+    : createInMemoryAvailabilityRepository([...seedAvailability, ...draftDemoAvailability]);
   return cache.availabilityRepository;
 }
 
