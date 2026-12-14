@@ -27,6 +27,7 @@ async function deps(): Promise<VolunteerDeps> {
 function refresh(): void {
   revalidatePath("/volunteer", "layout");
   revalidatePath("/organizer", "layout");
+  revalidatePath("/availability");
 }
 
 export async function signUpAction(
