@@ -165,6 +165,16 @@ describe("dashboard page", () => {
     expect(html).not.toContain("Northeastern Volunteer Club");
   });
 
+  it("links back to the org's page", async () => {
+    const html = renderToStaticMarkup(
+      await DashboardPage({ searchParams: Promise.resolve({ org: secondOrgId }) }),
+    );
+
+    expect(html).toMatch(
+      new RegExp(`<a[^>]*href="/orgs/${enc(secondOrgId)}"[^>]*>← Second Club</a>`),
+    );
+  });
+
   it("refuses an org the user doesn't manage instead of showing another one", async () => {
     const html = renderToStaticMarkup(
       await DashboardPage({ searchParams: Promise.resolve({ org: "org-someone-else" }) }),
