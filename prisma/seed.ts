@@ -29,6 +29,8 @@ const events: {
   name: string;
   category: EventCategory;
   address: string;
+  description?: string;
+  link?: string;
   lat: number;
   lng: number;
 }[] = [
@@ -45,6 +47,8 @@ const events: {
     name: "Food Drive",
     category: "HEALTH",
     address: "Curry Student Center, 346 Huntington Ave, Boston, MA",
+    description: "Sort and pack donated food for local pantries. Closed-toe shoes, please.",
+    link: "https://example.org/food-drive",
     lat: 42.3393,
     lng: -71.0875,
   },

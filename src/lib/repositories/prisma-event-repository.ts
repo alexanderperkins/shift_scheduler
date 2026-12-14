@@ -10,6 +10,8 @@ export type EventRow = {
   name: string;
   category: EventCategory;
   address: string | null;
+  description: string | null;
+  link: string | null;
 };
 
 const select = {
@@ -18,6 +20,8 @@ const select = {
   name: true,
   category: true,
   address: true,
+  description: true,
+  link: true,
 } satisfies Prisma.EventSelect;
 
 const order = [{ name: "asc" }, { id: "asc" }] satisfies Prisma.EventOrderByWithRelationInput[];
@@ -50,6 +54,8 @@ function toEvent(row: EventRow): OrgEvent {
     name: row.name,
     category: row.category,
     address: row.address,
+    description: row.description,
+    link: row.link,
   };
 }
 

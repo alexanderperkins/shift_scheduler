@@ -18,6 +18,8 @@ import { validateEventInput, type EventInputErrors } from "@/lib/domain/event-in
 type EventFormProps = {
   /** The event to edit; omit to create one. */
   event?: OrgEvent;
+  /** Called after an existing event is saved, so the page can close the form. */
+  onSaved?: () => void;
 };
 
 const DENIED: Record<"forbidden" | "not-found", string> = {
@@ -26,13 +28,15 @@ const DENIED: Record<"forbidden" | "not-found", string> = {
 };
 
 /** Event details form. Validates in the browser for quick feedback; the Server Action validates again. */
-export function EventForm({ event }: EventFormProps) {
+export function EventForm({ event, onSaved }: EventFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const initial = {
     name: event?.name ?? "",
     category: event?.category ?? "",
     address: event?.address ?? "",
+    description: event?.description ?? "",
+    link: event?.link ?? "",
   };
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<EventInputErrors>({});
@@ -61,6 +65,7 @@ export function EventForm({ event }: EventFormProps) {
         setErrors({});
         setMessage({ kind: "ok", text: event ? "Event saved." : "Event created. Now add shifts." });
         if (!event) router.push(`/organizer/events/${result.id}`);
+        else onSaved?.();
       } else if (result.status === "invalid") {
         setErrors(result.errors);
         setMessage({ kind: "error", text: "Fix the highlighted fields. Nothing was saved." });
@@ -126,6 +131,31 @@ export function EventForm({ event }: EventFormProps) {
               autoComplete="off"
               value={values.address}
               onChange={(e) => set("address", e.target.value)}
+            />
+          )}
+        </Field>
+        <Field id="ev-description" label="Description" optional error={errors.description}>
+          {(props) => (
+            <textarea
+              {...props}
+              className={`${input} h-auto min-h-24 py-2`}
+              rows={4}
+              value={values.description}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          )}
+        </Field>
+        <Field id="ev-link" label="Link" optional error={errors.link}>
+          {(props) => (
+            <input
+              {...props}
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              className={input}
+              autoComplete="off"
+              value={values.link}
+              onChange={(e) => set("link", e.target.value)}
             />
           )}
         </Field>

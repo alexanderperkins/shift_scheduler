@@ -27,10 +27,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function renderEventPage(eventId: string, shift?: string) {
+function renderEventPage(eventId: string, shift?: string, add?: string) {
   return EventPage({
     params: Promise.resolve({ eventId }),
-    searchParams: Promise.resolve(shift ? { shift } : {}),
+    searchParams: Promise.resolve({ ...(shift ? { shift } : {}), ...(add ? { add } : {}) }),
   });
 }
 
@@ -46,12 +46,62 @@ describe("organizer event page", () => {
     expect(html).not.toContain('data-shift-id="shift-sorting"');
   });
 
-  it("shows the add shift form by default and the edit form for ?shift=<id>", async () => {
-    expect(renderToStaticMarkup(await renderEventPage("spring-fair"))).toContain(">Add shift<");
+  it("hides the shift form by default and offers an Add shift link instead", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
+
+    expect(html).not.toContain('aria-labelledby="h-shift"');
+    expect(html).toMatch(
+      /<a[^>]*href="\/organizer\/events\/spring-fair\?add=1"[^>]*>\+ Add shift<\/a>/,
+    );
+  });
+
+  it("opens the add shift form for ?add=1 and drops the Add shift link", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair", undefined, "1"));
+
+    // The form's fields render in the browser only; the server renders its card and title.
+    expect(html).toContain('aria-labelledby="h-shift"');
+    expect(html).toContain(">Add shift<");
+    expect(html).not.toContain("Validation rules");
+    expect(html).not.toMatch(/href="[^"]*\?add=1"/);
+  });
+
+  it("puts the add and edit shift forms below the shifts table", async () => {
+    const adding = renderToStaticMarkup(await renderEventPage("spring-fair", undefined, "1"));
     const editing = renderToStaticMarkup(await renderEventPage("spring-fair", "shift-tickets"));
 
+    for (const html of [adding, editing]) {
+      const table = html.indexOf('aria-labelledby="h-shifts"');
+      const form = html.indexOf('aria-labelledby="h-shift"');
+      expect(table).toBeGreaterThan(-1);
+      expect(form).toBeGreaterThan(table);
+    }
+  });
+
+  it("opens the edit form for ?shift=<id> and marks that row", async () => {
+    const editing = renderToStaticMarkup(await renderEventPage("spring-fair", "shift-tickets"));
+
+    expect(editing).toContain('aria-labelledby="h-shift"');
     expect(editing).toContain(">Edit shift<");
     expect(editing).toMatch(/data-shift-id="shift-tickets"[^>]*aria-current="true"/);
+  });
+
+  it("hides the event details form behind an Edit details button next to the event name", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
+
+    expect(html).toMatch(
+      /<h1[^>]*>Spring Fair<\/h1>[\s\S]*?<button[^>]*aria-expanded="false"[^>]*>Edit details<\/button>/,
+    );
+    expect(html).not.toContain('id="ev-name"');
+    expect(html).not.toContain(">Event details<");
+  });
+
+  it("shows the event's description and link under its name", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("food-drive"));
+
+    expect(html).toContain("Sort and pack donated food");
+    expect(html).toMatch(
+      /<a[^>]*href="https:\/\/example.org\/food-drive"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,
+    );
   });
 
   it("returns not found for an unknown event", async () => {
@@ -74,6 +124,7 @@ describe("new event page", () => {
 
     expect(html).toContain(">Create event<");
     expect(html).toContain("Save the event first, then add its shifts.");
+    expect(html).not.toContain("Validation rules");
   });
 });
 
@@ -97,12 +148,17 @@ describe("organizer layout", () => {
     expect(html).not.toContain("/organizer/events/spring-fair");
   });
 
-  it("shows who is signed in, with a sign-out button and a link to switch role", async () => {
+  it("shows who is signed in, with a sign-out button", async () => {
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
     expect(html).toContain("Olivia Organizer");
     expect(html).toContain(">Sign out<");
-    expect(html).toMatch(/href="\/signin"[^>]*>Switch role</);
+  });
+
+  it("marks the open event in the events list", async () => {
+    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/organizer\/events\/spring-fair"/);
   });
 
   it("shows no data and no sign-out button to a signed-out visitor", async () => {

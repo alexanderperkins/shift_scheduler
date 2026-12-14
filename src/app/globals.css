@@ -80,6 +80,9 @@ body {
   --color-ops-amb-ink: var(--ops-amb-ink);
   --color-ops-gry: var(--ops-gry);
   --color-ops-gry-ink: var(--ops-gry-ink);
+  /* The primary button: ink on the page color, unless a theme (home-theme) sets its own. */
+  --color-ops-primary: var(--ops-primary, var(--ops-ink));
+  --color-ops-primary-ink: var(--ops-primary-ink, var(--ops-bg));
 }
 
 /* The sidebar and header stay dark in both themes. */
@@ -91,4 +94,30 @@ body {
   --color-side-text: #c5ccd3;
   --color-side-muted: #6b7580;
   --color-alarm: #e8251a;
+}
+
+/*
+ * The home page's light theme for screens built from the ops components (the events console):
+ * a wrapper with this class re-points the ops tokens at the home palette, in light and dark mode.
+ */
+.home-theme {
+  --ops-bg: #f6f6f3;
+  --ops-card: #ffffff;
+  --ops-field: #ffffff;
+  --ops-ink: #1a1a1a;
+  --ops-muted: #5f5f58;
+  --ops-line: #e5e5e0;
+  --ops-err: #b42318;
+  --ops-err-soft: #fef3f2;
+  --ops-blue: #0f766e;
+  --ops-grn: #e6f2f0;
+  --ops-grn-ink: #0f5f58;
+  --ops-amb: #fff4e0;
+  --ops-amb-ink: #7a3a00;
+  --ops-gry: #f1f1ec;
+  --ops-gry-ink: #5f5f58;
+  --ops-primary: #0f766e;
+  --ops-primary-ink: #ffffff;
+  --color-alarm: #b42318;
+  color-scheme: light;
 }

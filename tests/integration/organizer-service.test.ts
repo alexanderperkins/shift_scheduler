@@ -72,6 +72,8 @@ describe("createEvent", () => {
       name: "Park Cleanup",
       category: "ENVIRONMENT",
       address: null,
+      description: null,
+      link: null,
     });
   });
 
@@ -131,6 +133,8 @@ describe("updateEvent", () => {
       name: "Winter Food Drive",
       category: "HEALTH",
       address: "1 Main St",
+      description: null,
+      link: null,
     });
   });
 

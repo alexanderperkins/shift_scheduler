@@ -101,17 +101,8 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
       const result = await saveShiftAction(eventId, shift?.id ?? null, raw);
       if (result.status === "saved") {
         setErrors({});
-        if (shift) {
-          router.push(`/organizer/events/${eventId}`, { scroll: false });
-        } else {
-          setValues({
-            start: values.end,
-            end: "",
-            minStaff: values.minStaff,
-            maxStaff: values.maxStaff,
-          });
-          setMessage({ kind: "ok", text: "Shift added." });
-        }
+        // Saving closes the form: the plain event URL has no ?add or ?shift.
+        router.push(`/organizer/events/${eventId}`, { scroll: false });
       } else if (result.status === "invalid") {
         setErrors(result.errors);
         setMessage({ kind: "error", text: "Fix the highlighted fields. Nothing was saved." });
@@ -187,11 +178,9 @@ function ShiftFields({ eventId, shift, suggestedStart }: ShiftFormProps) {
           <span role="status" className="mr-auto text-xs text-ops-muted">
             {message?.kind === "ok" ? message.text : ""}
           </span>
-          {shift && (
-            <Link href={`/organizer/events/${eventId}`} scroll={false} className={button}>
-              Close
-            </Link>
-          )}
+          <Link href={`/organizer/events/${eventId}`} scroll={false} className={button}>
+            Close
+          </Link>
           <button type="submit" className={primaryButton} disabled={pending}>
             {pending ? "Saving…" : shift ? "Save shift" : "Add shift"}
           </button>

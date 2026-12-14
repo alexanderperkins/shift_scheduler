@@ -150,6 +150,8 @@ model Event {
   category    EventCategory @default(OTHER)
   status      EventStatus   @default(DRAFT)
   address     String?
+  /// Optional http(s) link to more information about the event.
+  link        String?
   lat         Float?
   lng         Float?
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)

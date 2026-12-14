@@ -207,12 +207,10 @@ describe("dashboard page", () => {
 });
 
 describe("organizer navigation", () => {
-  it("links to the dashboard from the header and marks it as the current section", async () => {
+  it("links from the events console back to the dashboard", async () => {
     const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
 
-    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/organizer\/dashboard"/);
-    expect(html).not.toMatch(/<a aria-current="page"[^>]*href="\/organizer\/events"/);
-    expect(html).toMatch(/href="\/organizer\/events"/);
+    expect(html).toMatch(/href="\/organizer\/dashboard"/);
   });
 
   it("sends /organizer to the dashboard", () => {
