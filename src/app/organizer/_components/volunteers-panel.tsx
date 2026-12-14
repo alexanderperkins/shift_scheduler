@@ -4,7 +4,7 @@ import { LocalTime } from "@/app/organizer/_components/local-time";
 import {
   card,
   cardTitle,
-  input,
+  smallSelect,
   pill,
   smallButton,
   smallDangerButton,
@@ -88,7 +88,7 @@ export function VolunteersPanel({ shifts, invitations, names, volunteers }: Volu
                     <select
                       name="volunteerId"
                       aria-label="Volunteer to invite"
-                      className={`${input} h-[30px] w-auto py-0 text-xs`}
+                      className={smallSelect}
                       defaultValue={free[0].id}
                     >
                       {free.map((v) => (

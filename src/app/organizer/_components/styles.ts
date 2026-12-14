@@ -25,3 +25,7 @@ export const STATUS_PILL: Record<ShiftDisplayStatus, { label: string; className:
 
 export const pill =
   "inline-block whitespace-nowrap rounded px-[7px] py-0.5 text-[11px] font-semibold";
+
+/** A compact select that sits inline next to a small button (draft Replace, Invite). */
+export const smallSelect =
+  "h-[30px] max-w-[12rem] rounded-md border border-ops-line bg-ops-field px-2 text-xs text-ops-ink";

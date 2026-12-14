@@ -25,6 +25,15 @@ export type InboxInvitation = {
   readonly invitedByName: string;
 };
 
+/** An invitation the volunteer already answered, for a shift that hasn't started. */
+export type InboxAnswered = {
+  readonly id: string;
+  readonly eventName: string;
+  readonly start: string;
+  readonly end: string;
+  readonly status: "accepted" | "declined";
+};
+
 export type InboxNotice = {
   readonly id: string;
   readonly eventName: string;
@@ -38,6 +47,7 @@ export type InboxResult =
       readonly status: "ok";
       readonly unreadCount: number;
       readonly invitations: readonly InboxInvitation[];
+      readonly answered: readonly InboxAnswered[];
       readonly notices: readonly InboxNotice[];
     }
   | { readonly status: "signed-out" };
@@ -51,13 +61,18 @@ export type RespondResult =
 
 /** The signed-in user's own invitations, notices and every shift, read in parallel. */
 async function load(deps: InboxDeps, userId: string) {
-  const [invitations, notices, shifts] = await Promise.all([
+  const [all, notices, shifts] = await Promise.all([
     deps.invitations.listForVolunteer(userId),
     deps.invitations.listNotices(userId),
     deps.shifts.listAll(),
   ]);
-  const summary = inboxSummary({ shifts, invitations, notices, now: deps.now().toISOString() });
-  return { summary, notices, shifts };
+  const summary = inboxSummary({
+    shifts,
+    invitations: all,
+    notices,
+    now: deps.now().toISOString(),
+  });
+  return { summary, all, notices, shifts };
 }
 
 /** The bell's number: open invitations plus unread notices. 0 when signed out. */
@@ -73,12 +88,19 @@ export async function countUnread(deps: InboxDeps): Promise<number> {
 export async function loadInbox(deps: InboxDeps): Promise<InboxResult> {
   const { user } = deps;
   if (!user) return { status: "signed-out" };
-  const { summary, notices, shifts } = await load(deps, user.id);
+  const { summary, all, notices, shifts } = await load(deps, user.id);
 
   const shiftById = new Map(shifts.map((s) => [s.id, s]));
+  const now = deps.now().getTime();
+  const answered = all.filter((i) => {
+    const shift = shiftById.get(i.shiftId);
+    return i.status !== "pending" && shift !== undefined && Date.parse(shift.start) > now;
+  });
   const eventIds = [
     ...new Set(
-      [...summary.open, ...notices].flatMap((x) => shiftById.get(x.shiftId)?.eventId ?? []),
+      [...summary.open, ...answered, ...notices].flatMap(
+        (x) => shiftById.get(x.shiftId)?.eventId ?? [],
+      ),
     ),
   ];
   const events = new Map(
@@ -105,6 +127,10 @@ export async function loadInbox(deps: InboxDeps): Promise<InboxResult> {
       const place = where(i.shiftId);
       if (!place) return [];
       return [{ id: i.id, ...place, invitedByName: names.get(i.invitedById) ?? "An organizer" }];
+    }),
+    answered: answered.flatMap((i) => {
+      const place = where(i.shiftId);
+      return place && i.status !== "pending" ? [{ id: i.id, ...place, status: i.status }] : [];
     }),
     notices: notices.flatMap((n) => {
       const place = where(n.shiftId);

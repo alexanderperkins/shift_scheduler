@@ -6,7 +6,7 @@ import {
   STATUS_PILL,
   card,
   cardTitle,
-  input,
+  smallSelect,
   pill,
   primaryButton,
   smallButton,
@@ -65,7 +65,7 @@ function EditControls({ props, item }: { props: DraftPanelProps; item: ProposedA
           <select
             name="replaceWith"
             aria-label="Replace with"
-            className={`${input} h-[30px] w-auto py-0 text-xs`}
+            className={smallSelect}
             defaultValue={others[0].id}
           >
             {others.map((v) => (

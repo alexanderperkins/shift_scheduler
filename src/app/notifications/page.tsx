@@ -90,6 +90,36 @@ export default async function NotificationsPage() {
           )}
         </section>
 
+        {inbox.answered.length > 0 && (
+          <section className={cardClass} aria-labelledby="h-answered">
+            <h2 id="h-answered" className="m-0 mb-3 text-lg font-semibold">
+              Answered
+            </h2>
+            <ul className="m-0 grid list-none gap-0 p-0">
+              {inbox.answered.map((a) => (
+                <li
+                  key={a.id}
+                  className="flex flex-wrap items-center gap-2 border-t border-[#e5e5e0] py-3 text-sm first:border-t-0"
+                >
+                  <span
+                    className={`rounded px-1.5 text-[11px] font-bold ${
+                      a.status === "accepted"
+                        ? "bg-[#e6f2f0] text-[#0f766e]"
+                        : "bg-[#f1f1ec] text-[#5f5f58]"
+                    }`}
+                  >
+                    {a.status === "accepted" ? "Accepted" : "Declined"}
+                  </span>
+                  <span className="font-medium">{a.eventName}</span>
+                  <span className="text-[#5f5f58]">
+                    <When start={a.start} end={a.end} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {inbox.notices.length > 0 && (
           <section className={cardClass} aria-labelledby="h-notices">
             <h2 id="h-notices" className="m-0 mb-3 text-lg font-semibold">
