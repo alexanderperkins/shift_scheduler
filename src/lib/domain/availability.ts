@@ -99,9 +99,10 @@ export function planAddWindow(
 
 /** True when `volunteerId` has a window that ends after `now`, so organizers can still schedule them in it. */
 export function hasUpcomingAvailability(
-  _windows: readonly AvailabilityWindow[],
-  _volunteerId: string,
-  _now: string,
+  windows: readonly AvailabilityWindow[],
+  volunteerId: string,
+  now: string,
 ): boolean {
-  throw new Error("not implemented");
+  const nowMs = Date.parse(now);
+  return windows.some((w) => w.volunteerId === volunteerId && Date.parse(w.end) > nowMs);
 }

@@ -4,7 +4,12 @@ import { HomeView } from "@/app/_components/home-view";
 import { SiteNav } from "@/app/_components/site-nav";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loadHome } from "@/lib/home/home-service";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { hasUpcomingAvailability } from "@/lib/domain/availability";
+import {
+  getAvailabilityRepository,
+  getEventRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
 import { HOME_PATH } from "@/lib/routes";
 
 // Built from the current user and the database on every request.
@@ -14,9 +19,10 @@ export const metadata: Metadata = {
   title: "Home · Event Shift Scheduler",
 };
 
-/** Availability is stored by #13 (PR #29). Until it lands, it is unknown and no prompt is shown. */
-async function noAvailabilityStoreYet(): Promise<boolean | null> {
-  return null;
+/** Whether the user has a saved availability window (#13) that hasn't ended yet. */
+async function hasAvailability(userId: string): Promise<boolean> {
+  const windows = await getAvailabilityRepository().listByVolunteer(userId);
+  return hasUpcomingAvailability(windows, userId, new Date().toISOString());
 }
 
 export default async function Home() {
@@ -28,7 +34,7 @@ export default async function Home() {
     events: getEventRepository(),
     shifts: getShiftRepository(),
     now: () => new Date(),
-    hasAvailability: noAvailabilityStoreYet,
+    hasAvailability,
   });
 
   return (

@@ -9,25 +9,25 @@ export const seedAvailability: readonly Availability[] = [
   {
     id: "avail-ana-fair",
     volunteerId: "vol-ana",
-    start: "2026-12-05T12:00:00.000Z",
-    end: "2026-12-05T18:00:00.000Z",
+    start: "2027-04-17T12:00:00.000Z",
+    end: "2027-04-17T18:00:00.000Z",
   },
   {
     id: "avail-ben-fair",
     volunteerId: "vol-ben",
-    start: "2026-12-05T15:00:00.000Z",
-    end: "2026-12-05T18:00:00.000Z",
+    start: "2027-04-17T15:00:00.000Z",
+    end: "2027-04-17T18:00:00.000Z",
   },
   {
     id: "avail-eli-morning",
     volunteerId: "vol-eli",
-    start: "2026-12-06T13:00:00.000Z",
-    end: "2026-12-06T16:00:00.000Z",
+    start: "2027-04-18T13:00:00.000Z",
+    end: "2027-04-18T16:00:00.000Z",
   },
   {
     id: "avail-eli-afternoon",
     volunteerId: "vol-eli",
-    start: "2026-12-06T16:00:00.000Z",
-    end: "2026-12-06T20:00:00.000Z",
+    start: "2027-04-18T16:00:00.000Z",
+    end: "2027-04-18T20:00:00.000Z",
   },
 ];

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { removeAvailabilityAction } from "@/app/availability/actions";
 import { AvailabilityForm } from "@/app/availability/_components/availability-form";
 import { LocalRange } from "@/app/availability/_components/local-range";
 import { card, cardTitle, smallDangerButton } from "@/app/organizer/_components/styles";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getAvailabilityRepository } from "@/lib/repositories";
+import { AVAILABILITY_PATH } from "@/lib/routes";
 import { listMyAvailability, type MyWindow } from "@/lib/volunteer/availability-service";
 
 // The windows come from the current user and the database, so never prerender.
@@ -49,10 +51,10 @@ function WindowList({ windows }: { windows: readonly MyWindow[] }) {
 
 /** A volunteer's own availability windows: list, remove, and add (overlapping windows are merged). */
 export default async function AvailabilityPage() {
-  const result = await listMyAvailability({
-    user: await getCurrentUser(),
-    availability: getAvailabilityRepository(),
-  });
+  const user = await getCurrentUser();
+  if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(AVAILABILITY_PATH)}`);
+
+  const result = await listMyAvailability({ user, availability: getAvailabilityRepository() });
 
   return (
     <div className="min-h-screen flex-1 bg-ops-bg px-4 pt-6 pb-12 font-sans text-sm text-ops-ink">
@@ -77,7 +79,8 @@ export default async function AvailabilityPage() {
           <section className={card}>
             <h2 className={cardTitle}>You don&apos;t have access to this page</h2>
             <p className="mt-2 text-sm text-ops-muted">
-              Only volunteers can set availability. Sign in with a volunteer account.
+              Only volunteers can set availability. Ask an organizer to add you to their org as a
+              volunteer.
             </p>
           </section>
         )}
