@@ -1,11 +1,181 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import Home from "@/app/page";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HomeView } from "@/app/_components/home-view";
+import { SiteNav } from "@/app/_components/site-nav";
+import type { HomeSummary } from "@/lib/domain/home-summary";
+import { AVAILABILITY_PATH, CREATE_ORG_PATH, MY_SHIFTS_PATH } from "@/lib/routes";
 
-describe("home page", () => {
-  it("links organizers to the shift list", () => {
-    const html = renderToStaticMarkup(<Home />);
+const getSessionUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
+// The nav's sign-out button imports Auth.js, which can't load under Vitest.
+vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  },
+}));
 
-    expect(html).toMatch(/<a[^>]*href="\/shifts"[^>]*>View shifts<\/a>/);
+const { default: Home } = await import("@/app/page");
+
+const UTC = { timeZone: "UTC", locale: "en-US" };
+
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "");
+  // Before the seeded shifts (Dec 5 and 6), so they are all upcoming.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00.000Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+const EMPTY: HomeSummary = {
+  managedOrgs: null,
+  upcomingShifts: null,
+  showAvailabilityPrompt: false,
+  managesAnyOrg: false,
+  isEmpty: true,
+};
+
+const linkTo = (href: string) => new RegExp(`<a[^>]*href="${href.replace(/[?]/g, "\\$&")}"`);
+
+describe("home page (/)", () => {
+  it("sends a signed-out visitor to sign-in", async () => {
+    getSessionUserId.mockResolvedValue(null);
+
+    await expect(Home()).rejects.toThrow("NEXT_REDIRECT /signin?callbackUrl=%2F");
+  });
+
+  it("shows an organizer the events they manage, and no volunteer section", async () => {
+    getSessionUserId.mockResolvedValue("user-organizer");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).toContain("Welcome back, Olivia Organizer");
+    expect(html).toContain("Events I manage");
+    expect(html).toContain("Spring Fair");
+    expect(html).toContain("Food Drive");
+    expect(html).toMatch(linkTo("/organizer/dashboard"));
+    expect(html).not.toContain("My upcoming shifts");
+  });
+
+  it("shows a volunteer their own upcoming shifts, and no organizer section", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+
+    const html = renderToStaticMarkup(await Home());
+
+    expect(html).toContain("My upcoming shifts");
+    expect(html).toContain("Spring Fair");
+    expect(html).toMatch(linkTo(MY_SHIFTS_PATH));
+    expect(html).not.toContain("Events I manage");
+    expect(html).not.toMatch(linkTo("/organizer/dashboard"));
+  });
+});
+
+describe("HomeView", () => {
+  it("shows an empty state with a Create organization button when the user belongs to no org", () => {
+    const html = renderToStaticMarkup(<HomeView summary={EMPTY} formatOptions={UTC} />);
+
+    expect(html).toMatch(
+      new RegExp(`<a[^>]*href="${CREATE_ORG_PATH}"[^>]*>Create organization</a>`),
+    );
+    expect(html).not.toContain("Events I manage");
+    expect(html).not.toContain("My upcoming shifts");
+  });
+
+  it("shows per-org counts of understaffed shifts and double-bookings", () => {
+    const summary: HomeSummary = {
+      ...EMPTY,
+      isEmpty: false,
+      managesAnyOrg: true,
+      managedOrgs: [
+        {
+          orgId: "org-a",
+          role: "ORG_ADMIN",
+          understaffedCount: 3,
+          conflictCount: 1,
+          events: [
+            {
+              id: "fair",
+              name: "Winter Fair",
+              nextStart: "2026-12-20T14:00:00.000Z",
+              understaffedCount: 3,
+              conflictCount: 1,
+            },
+          ],
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<HomeView summary={summary} formatOptions={UTC} />);
+
+    expect(html).toContain("Org admin");
+    expect(html).toContain("3 shifts below minimum staffing");
+    expect(html).toContain("1 double-booking");
+    expect(html).toContain("Sun, Dec 20");
+    expect(html).toMatch(linkTo("/organizer/events/fair"));
+  });
+
+  it("says when a managed org has no upcoming events", () => {
+    const summary: HomeSummary = {
+      ...EMPTY,
+      isEmpty: false,
+      managesAnyOrg: true,
+      managedOrgs: [
+        { orgId: "org-a", role: "ORGANIZER", understaffedCount: 0, conflictCount: 0, events: [] },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<HomeView summary={summary} formatOptions={UTC} />);
+
+    expect(html).toContain("No upcoming events");
+  });
+
+  it("lists upcoming shifts with event, time and address, and prompts for missing availability", () => {
+    const summary: HomeSummary = {
+      ...EMPTY,
+      isEmpty: false,
+      showAvailabilityPrompt: true,
+      upcomingShifts: [
+        {
+          shiftId: "s1",
+          eventId: "fair",
+          eventName: "Winter Fair",
+          start: "2026-12-20T14:00:00.000Z",
+          end: "2026-12-20T17:00:00.000Z",
+          address: "1 Main St",
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<HomeView summary={summary} formatOptions={UTC} />);
+
+    expect(html).toContain("Winter Fair");
+    expect(html).toContain("2:00 PM – 5:00 PM");
+    expect(html).toContain("1 Main St");
+    expect(html).toMatch(linkTo(AVAILABILITY_PATH));
+  });
+
+  it("says when a volunteer has no upcoming shifts, and skips the prompt when availability is saved", () => {
+    const summary: HomeSummary = { ...EMPTY, isEmpty: false, upcomingShifts: [] };
+
+    const html = renderToStaticMarkup(<HomeView summary={summary} formatOptions={UTC} />);
+
+    expect(html).toContain("No upcoming shifts");
+    expect(html).not.toMatch(linkTo(AVAILABILITY_PATH));
+  });
+});
+
+describe("SiteNav", () => {
+  it("shows the Organizer menu only to users who manage an org", () => {
+    const manager = renderToStaticMarkup(<SiteNav userName="Olivia" managesAnyOrg />);
+    const volunteer = renderToStaticMarkup(<SiteNav userName="Ana" managesAnyOrg={false} />);
+
+    expect(manager).toMatch(linkTo("/organizer/dashboard"));
+    expect(volunteer).not.toMatch(linkTo("/organizer/dashboard"));
+    expect(volunteer).toMatch(linkTo(MY_SHIFTS_PATH));
+    expect(volunteer).toContain("Sign out");
   });
 });
