@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { organizer, signedOut, volunteer } from "../helpers/users";
 
-// Mock the module rather than DEMO_USER_ROLE: #11 replaces getCurrentUser's internals.
+// Mock getCurrentUser directly, so these tests don't depend on the session or the user repository.
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -77,8 +77,8 @@ describe("volunteer shifts page", () => {
   });
 
   it("disables Withdraw and Sign up once a shift has started", async () => {
-    // 16:30 UTC on Dec 5: shift-setup (mine) and shift-info-booth (open, not full) have both started.
-    vi.setSystemTime(new Date("2026-12-05T16:30:00.000Z"));
+    // 16:30 UTC on Apr 17, 2027: shift-setup (mine) and shift-info-booth (open, not full) have both started.
+    vi.setSystemTime(new Date("2027-04-17T16:30:00.000Z"));
 
     const html = await render();
 

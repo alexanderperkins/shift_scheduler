@@ -4,7 +4,7 @@ import { DEMO_ORG_ID } from "@/lib/repositories/seed-events";
 // The one place tests build signed-in users. If the CurrentUser shape changes (#11), change it here.
 
 function userWithRole(id: string, orgId: string, role: Role): CurrentUser {
-  return { id, name: id, memberships: [{ orgId, role }] };
+  return { id, name: id, memberships: [{ orgId, role }], orgId, role };
 }
 
 export function volunteer(id = "vol-eli", orgId = DEMO_ORG_ID): CurrentUser {
