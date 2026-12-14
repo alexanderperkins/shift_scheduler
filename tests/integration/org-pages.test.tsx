@@ -224,3 +224,24 @@ describe("invite link result", () => {
     expect(renderToStaticMarkup(<InviteResult state={{}} />)).toBe("");
   });
 });
+
+describe("demo newcomer and seeded invite links", () => {
+  it("lets the newcomer open the seeded volunteer link and see the demo org", async () => {
+    const { DEMO_INVITE_LINKS } = await import("@/lib/repositories/seed-invites");
+    getSessionUserId.mockResolvedValue("user-newcomer");
+
+    const html = renderToStaticMarkup(await joinPage("org-demo", DEMO_INVITE_LINKS.volunteer));
+    expect(html).toContain("Join Northeastern Volunteer Club");
+    expect(html).toContain("Join organization");
+  });
+
+  it("shows the seeded expired and used links' messages", async () => {
+    const { DEMO_INVITE_LINKS } = await import("@/lib/repositories/seed-invites");
+    getSessionUserId.mockResolvedValue("user-newcomer");
+
+    const expired = renderToStaticMarkup(await joinPage("org-demo", DEMO_INVITE_LINKS.expired));
+    expect(expired).toContain("This invite link has expired");
+    const used = renderToStaticMarkup(await joinPage("org-demo", DEMO_INVITE_LINKS.used));
+    expect(used).toContain("This invite link has already been used");
+  });
+});

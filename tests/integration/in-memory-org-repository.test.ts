@@ -124,3 +124,28 @@ describe("withInMemoryMemberships", () => {
     expect(await userRepo.findCurrentUser("nobody")).toBeNull();
   });
 });
+
+describe("in-memory OrgRepository seed invites", () => {
+  it("serves seeded invites by token hash and lists the open ones", async () => {
+    const seeded = {
+      id: "inv-seed",
+      orgId: "org-a",
+      role: "VOLUNTEER" as const,
+      tokenHash: "seed-hash",
+      expiresAt: "2027-12-31T00:00:00.000Z",
+      usedAt: null,
+      createdById: "u-admin",
+    };
+    const repo = createInMemoryOrgRepository([org], users, [seeded]);
+
+    expect(await repo.findInviteByTokenHash("seed-hash")).toEqual({
+      id: "inv-seed",
+      orgId: "org-a",
+      role: "VOLUNTEER",
+      expiresAt: "2027-12-31T00:00:00.000Z",
+      usedAt: null,
+    });
+    expect(await repo.listOpenInvites("org-a", now)).toHaveLength(1);
+    expect(await repo.redeemInvite("inv-seed", "u-new", now)).toBe(true);
+  });
+});
