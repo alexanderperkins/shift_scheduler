@@ -6,9 +6,10 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type EventCategory } from "../src/generated/prisma/client";
-import { seedInvites } from "../src/lib/repositories/seed-invites";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
 import { seedUsers } from "../src/lib/repositories/seed-users";
+// Demo invite links (#20).
+import { seedInvites } from "../src/lib/repositories/seed-invites";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
