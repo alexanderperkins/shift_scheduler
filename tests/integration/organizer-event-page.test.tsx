@@ -120,7 +120,7 @@ describe("organizer event page", () => {
 
 describe("new event page", () => {
   it("shows an empty event form and asks to save before adding shifts", async () => {
-    const html = renderToStaticMarkup(await NewEventPage());
+    const html = renderToStaticMarkup(await NewEventPage({ searchParams: Promise.resolve({}) }));
 
     expect(html).toContain(">Create event<");
     expect(html).toContain("Save the event first, then add its shifts.");
@@ -129,23 +129,21 @@ describe("new event page", () => {
 });
 
 describe("organizer layout", () => {
-  it("lists the org's events in the sidebar", async () => {
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+  it("lists the event's org's events in the sidebar", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
     expect(html).toMatch(/href="\/organizer\/events\/spring-fair"/);
     expect(html).toMatch(/href="\/organizer\/events\/food-drive"/);
     expect(html).toContain("New event");
-    expect(html).toContain("child");
   });
 
   it("tells a volunteer they need organizer access instead of rendering the page", async () => {
     getSessionUserId.mockResolvedValue("vol-ana");
 
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
     expect(html).toContain("You don&#x27;t have access");
-    expect(html).not.toContain("child");
-    expect(html).not.toContain("/organizer/events/spring-fair");
+    expect(html).not.toContain("/organizer/events/food-drive");
   });
 
   it("shows who is signed in, with a sign-out button", async () => {
@@ -156,7 +154,7 @@ describe("organizer layout", () => {
   });
 
   it("marks the open event in the events list", async () => {
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
     expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/organizer\/events\/spring-fair"/);
   });
@@ -164,10 +162,11 @@ describe("organizer layout", () => {
   it("shows no data and no sign-out button to a signed-out visitor", async () => {
     getSessionUserId.mockResolvedValue(null);
 
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+    const layout = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+    const page = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
-    expect(html).toContain("You don&#x27;t have access");
-    expect(html).not.toContain("child");
-    expect(html).not.toContain(">Sign out<");
+    expect(layout).not.toContain(">Sign out<");
+    expect(page).toContain("You don&#x27;t have access");
+    expect(page).not.toContain("/organizer/events/food-drive");
   });
 });

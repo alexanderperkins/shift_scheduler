@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { default: DashboardPage } = await import("@/app/organizer/dashboard/page");
-const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
+const { default: EventPage } = await import("@/app/organizer/(console)/events/[eventId]/page");
 const { default: OrganizerPage } = await import("@/app/organizer/(console)/page");
 
 beforeEach(() => {
@@ -210,7 +210,7 @@ describe("dashboard page", () => {
   it("links an organizer to the console to manage events and to each shift", async () => {
     const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
 
-    expect(html).toMatch(/<a[^>]*href="\/organizer\/events"[^>]*>Manage events/);
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/events\?org=org-demo"[^>]*>Manage events/);
     expect(html).toMatch(/href="\/organizer\/events\/spring-fair\?shift=/);
   });
 
@@ -233,10 +233,15 @@ describe("dashboard page", () => {
 });
 
 describe("organizer navigation", () => {
-  it("links from the events console back to the dashboard", async () => {
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+  it("links from the events console back to the event's org dashboard", async () => {
+    const html = renderToStaticMarkup(
+      await EventPage({
+        params: Promise.resolve({ eventId: "spring-fair" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
 
-    expect(html).toMatch(/href="\/organizer\/dashboard"/);
+    expect(html).toMatch(/href="\/organizer\/dashboard\?org=org-demo"/);
   });
 
   it("sends /organizer to the dashboard", () => {
