@@ -1,5 +1,5 @@
 // Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
-// Feature tables (Signup, CheckIn, DraftRun) are added by their own issues; Auth.js tables came with #11, Availability with #13.
+// Feature tables (Signup, CheckIn, DraftRun) are added by their own issues (DraftRun came with #16); Auth.js tables came with #11, Availability with #13.
 // Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
 
 generator client {
@@ -157,8 +157,10 @@ model Event {
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
 
-  org    Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  shifts Shift[]
+  org       Org        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  shifts    Shift[]
+  // AI schedule drafts (issue #16). Prisma-only field: no column change on "Event".
+  draftRuns DraftRun[]
 
   @@index([orgId])
 }
@@ -206,4 +208,25 @@ model Availability {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, start])
+}
+
+/// One schedule draft for an event (issue #16): an audit log of what the AI (or the rule-based
+/// drafter, model "rule-based") proposed and why. It never writes ShiftAssignment rows and is never
+/// shown to volunteers. `accepted` and `rejected` are JSON arrays of `ProposedAssignment` and
+/// `RejectedAssignment` (src/lib/domain/draft.ts). createdById is a plain user id, not a relation,
+/// so the shared User model stays unchanged.
+model DraftRun {
+  id           String   @id @default(cuid())
+  eventId      String
+  createdById  String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  accepted     Json
+  rejected     Json
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
 }

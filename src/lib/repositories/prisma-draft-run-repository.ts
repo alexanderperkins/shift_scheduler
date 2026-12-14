@@ -1,0 +1,119 @@
+import type { Prisma } from "@/generated/prisma/client";
+import type { ProposedAssignment, RejectedAssignment } from "@/lib/domain/draft";
+import type { DraftRun } from "@/lib/domain/draft-run";
+import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
+
+/** The columns this repository reads from the `DraftRun` table. JSON columns arrive as `unknown`. */
+export type DraftRunRow = {
+  id: string;
+  eventId: string;
+  createdById: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  accepted: unknown;
+  rejected: unknown;
+  createdAt: Date;
+};
+
+const select = {
+  id: true,
+  eventId: true,
+  createdById: true,
+  model: true,
+  inputTokens: true,
+  outputTokens: true,
+  accepted: true,
+  rejected: true,
+  createdAt: true,
+} satisfies Prisma.DraftRunSelect;
+
+const newestFirst = [
+  { createdAt: "desc" },
+  { id: "desc" },
+] satisfies Prisma.DraftRunOrderByWithRelationInput[];
+
+type DraftRunData = Omit<DraftRunRow, "id" | "accepted" | "rejected"> & {
+  accepted: Prisma.InputJsonValue;
+  rejected: Prisma.InputJsonValue;
+};
+
+/** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
+export interface DraftRunRowSource {
+  draftRun: {
+    create(args: { data: DraftRunData; select: typeof select }): Promise<DraftRunRow>;
+    findFirst(args: {
+      where: { eventId: string };
+      orderBy: typeof newestFirst;
+      select: typeof select;
+    }): Promise<DraftRunRow | null>;
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toProposed(value: unknown): ProposedAssignment | null {
+  if (!isRecord(value)) return null;
+  const { shiftId, volunteerId, reason } = value;
+  if (typeof shiftId !== "string" || typeof volunteerId !== "string") return null;
+  if (typeof reason !== "string") return null;
+  return { shiftId, volunteerId, reason };
+}
+
+function toRejected(value: unknown): RejectedAssignment | null {
+  const proposed = toProposed(value);
+  if (!proposed || !isRecord(value) || typeof value.rejection !== "string") return null;
+  const ids = value.conflictingShiftIds;
+  return {
+    ...proposed,
+    rejection: value.rejection as RejectedAssignment["rejection"],
+    ...(Array.isArray(ids) && { conflictingShiftIds: ids.filter((id) => typeof id === "string") }),
+  };
+}
+
+/** Reads a JSON column written by this repository; malformed entries are dropped, never trusted. */
+function parseList<T>(json: unknown, parse: (value: unknown) => T | null): T[] {
+  if (!Array.isArray(json)) return [];
+  return json.map(parse).filter((item): item is T => item !== null);
+}
+
+function toDraftRun(row: DraftRunRow): DraftRun {
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    createdById: row.createdById,
+    model: row.model,
+    inputTokens: row.inputTokens,
+    outputTokens: row.outputTokens,
+    accepted: parseList(row.accepted, toProposed),
+    rejected: parseList(row.rejected, toRejected),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function createPrismaDraftRunRepository(db: DraftRunRowSource): DraftRunRepository {
+  return {
+    async create(run) {
+      const row = await db.draftRun.create({
+        data: {
+          ...run,
+          accepted: run.accepted as Prisma.InputJsonValue,
+          rejected: run.rejected as Prisma.InputJsonValue,
+          createdAt: new Date(run.createdAt),
+        },
+        select,
+      });
+      return toDraftRun(row);
+    },
+    async latestForEvent(eventId) {
+      const row = await db.draftRun.findFirst({
+        where: { eventId },
+        orderBy: newestFirst,
+        select,
+      });
+      return row ? toDraftRun(row) : null;
+    },
+  };
+}

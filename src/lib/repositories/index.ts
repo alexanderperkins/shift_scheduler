@@ -1,10 +1,13 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
+import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
+import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
+import { createPrismaDraftRunRepository } from "@/lib/repositories/prisma-draft-run-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import {
   createInMemoryOrgRepository,
@@ -25,6 +28,7 @@ import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
 export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+export type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { OrgRepository } from "@/lib/repositories/org-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
@@ -35,6 +39,7 @@ const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
+  draftRunRepository?: DraftRunRepository;
   userRepository?: UserRepository;
   orgRepository?: OrgRepository;
   inMemoryOrgRepository?: InMemoryOrgRepository;
@@ -91,4 +96,12 @@ export function getAvailabilityRepository(): AvailabilityRepository {
     ? createPrismaAvailabilityRepository(getPrismaClient())
     : createInMemoryAvailabilityRepository(seedAvailability);
   return cache.availabilityRepository;
+}
+
+/** The app's schedule draft repository (issue #16), chosen the same way as the shift repository. */
+export function getDraftRunRepository(): DraftRunRepository {
+  cache.draftRunRepository ??= process.env.DATABASE_URL
+    ? createPrismaDraftRunRepository(getPrismaClient())
+    : createInMemoryDraftRunRepository();
+  return cache.draftRunRepository;
 }
