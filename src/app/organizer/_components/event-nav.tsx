@@ -11,7 +11,14 @@ export type EventNavItem = {
 };
 
 /** The events card's list, in the home page's light style. Highlights the event in the current URL. */
-export function EventNav({ events }: { events: readonly EventNavItem[] }) {
+export function EventNav({
+  events,
+  newEventHref,
+}: {
+  events: readonly EventNavItem[];
+  /** The new event form for the same org. */
+  newEventHref: string;
+}) {
   const pathname = usePathname();
   const linkBase =
     "flex min-h-11 shrink-0 flex-col justify-center rounded-lg px-2.5 py-2 text-left text-[#1a1a1a] hover:bg-[#f1f1ec] md:w-full";
@@ -35,7 +42,7 @@ export function EventNav({ events }: { events: readonly EventNavItem[] }) {
         );
       })}
       <Link
-        href="/organizer/events/new"
+        href={newEventHref}
         aria-current={pathname === "/organizer/events/new" ? "page" : undefined}
         className="flex min-h-9 shrink-0 items-center rounded-lg border border-[#d4d4cd] px-2.5 font-semibold text-[#0f766e] hover:bg-[#f1f1ec] md:mt-2 aria-[current=page]:bg-[#e6f2f0]"
       >

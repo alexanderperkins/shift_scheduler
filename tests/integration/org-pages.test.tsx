@@ -90,7 +90,7 @@ describe("org page (/orgs/[orgId])", () => {
     expect(html).toContain("Remove");
     expect(html).toContain("Create invite link");
     expect(html).toContain("Expires Mon, Dec 21");
-    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard"[^>]*>Open dashboard/);
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard\?org=org-demo"[^>]*>Open dashboard/);
     expect(html).not.toContain("open-1");
   });
 

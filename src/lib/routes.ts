@@ -2,11 +2,28 @@
 
 export const HOME_PATH = "/";
 
-/** The organizer dashboard (#10). It shows the user's first managed org. */
+/** The organizer dashboard (#10). Without `?org=` it shows the user's first managed org. */
 export const ORGANIZER_DASHBOARD_PATH = "/organizer/dashboard";
 
-/** The organizer console's event list (#9). */
+/** The organizer console's event list (#9). Without `?org=` it opens the user's first managed org. */
 export const ORGANIZER_EVENTS_PATH = "/organizer/events";
+
+const orgQuery = (orgId: string) => `org=${encodeURIComponent(orgId)}`;
+
+/** One org's dashboard; `showAll` also lists past shifts. */
+export function organizerDashboardPath(orgId: string, { showAll = false } = {}): string {
+  return `${ORGANIZER_DASHBOARD_PATH}?${orgQuery(orgId)}${showAll ? "&show=all" : ""}`;
+}
+
+/** Opens one org's first event in the console (or its new event form). */
+export function organizerEventsPath(orgId: string): string {
+  return `${ORGANIZER_EVENTS_PATH}?${orgQuery(orgId)}`;
+}
+
+/** The new event form for one org. */
+export function newEventPath(orgId: string): string {
+  return `${ORGANIZER_EVENTS_PATH}/new?${orgQuery(orgId)}`;
+}
 
 export function organizerEventPath(eventId: string): string {
   return `/organizer/events/${encodeURIComponent(eventId)}`;

@@ -13,7 +13,7 @@ import {
 import { ROLE_LABELS } from "@/lib/format/role-label";
 import { formatShiftDay } from "@/lib/format/shift-time";
 import type { OrgPage } from "@/lib/orgs/org-service";
-import { ORGANIZER_DASHBOARD_PATH, organizerEventPath } from "@/lib/routes";
+import { organizerDashboardPath, organizerEventPath } from "@/lib/routes";
 
 /** Fixed text for each `?notice=` a member action redirects with. Anything else shows nothing. */
 const NOTICES: Readonly<Record<string, { ok: boolean; text: string }>> = {
@@ -70,7 +70,7 @@ export function OrgPageView({
           <span className={roleBadge}>{ROLE_LABELS[page.role]}</span>
         </div>
         {page.canManageEvents && (
-          <Link href={ORGANIZER_DASHBOARD_PATH} className={primaryButton}>
+          <Link href={organizerDashboardPath(org.id)} className={primaryButton}>
             Open dashboard
           </Link>
         )}

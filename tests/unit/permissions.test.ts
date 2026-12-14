@@ -3,6 +3,8 @@ import {
   canManageEvents,
   canVolunteerIn,
   managedOrgId,
+  managedOrgIds,
+  pickManagedOrgId,
   toCurrentUser,
   volunteerOrgIds,
   type CurrentUser,
@@ -184,5 +186,53 @@ describe("volunteerOrgIds", () => {
 
   it("returns an empty list for a signed-out visitor", () => {
     expect(volunteerOrgIds(null)).toEqual([]);
+  });
+});
+
+describe("pickManagedOrgId", () => {
+  const twoOrgs = userWith([
+    { orgId: "org-a", role: "ORGANIZER" },
+    { orgId: "org-v", role: "VOLUNTEER" },
+    { orgId: "org-b", role: "ORG_ADMIN" },
+  ]);
+
+  it("uses the org named in the URL when the user manages it", () => {
+    expect(pickManagedOrgId(twoOrgs, "org-b")).toBe("org-b");
+    expect(pickManagedOrgId(twoOrgs, "org-a")).toBe("org-a");
+  });
+
+  it("falls back to the first managed org when the URL names none", () => {
+    expect(pickManagedOrgId(twoOrgs, undefined)).toBe("org-a");
+    expect(pickManagedOrgId(twoOrgs, "")).toBe("org-a");
+  });
+
+  it("refuses an org the user only volunteers in or doesn't belong to, instead of falling back", () => {
+    expect(pickManagedOrgId(twoOrgs, "org-v")).toBeNull();
+    expect(pickManagedOrgId(twoOrgs, "org-x")).toBeNull();
+  });
+
+  it("ignores a repeated query parameter's extra values and anything that isn't a string", () => {
+    expect(pickManagedOrgId(twoOrgs, ["org-b", "org-a"])).toBe("org-b");
+    expect(pickManagedOrgId(twoOrgs, 42)).toBe("org-a");
+  });
+
+  it("is null for signed-out visitors and users who manage no org", () => {
+    expect(pickManagedOrgId(null, "org-a")).toBeNull();
+    expect(
+      pickManagedOrgId(userWith([{ orgId: "org-v", role: "VOLUNTEER" }]), undefined),
+    ).toBeNull();
+  });
+});
+
+describe("managedOrgIds", () => {
+  it("lists every org the user organizes or administers, in membership order", () => {
+    const user = userWith([
+      { orgId: "org-a", role: "ORGANIZER" },
+      { orgId: "org-v", role: "VOLUNTEER" },
+      { orgId: "org-b", role: "ORG_ADMIN" },
+    ]);
+
+    expect(managedOrgIds(user)).toEqual(["org-a", "org-b"]);
+    expect(managedOrgIds(null)).toEqual([]);
   });
 });
