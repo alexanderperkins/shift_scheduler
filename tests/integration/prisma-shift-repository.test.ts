@@ -170,6 +170,24 @@ describe("Prisma ShiftRepository reads and writes", () => {
     ]);
   });
 
+  it("lists a volunteer's shifts by filtering on their assignments in the query", async () => {
+    const source = fakeSource([
+      makeRow("s1", { assignments: [{ userId: "v1" }, { userId: "v2" }] }),
+    ]);
+
+    const shifts = await createPrismaShiftRepository(source).listByVolunteer("v1");
+
+    expect(shifts.map((s) => s.id)).toEqual(["s1"]);
+    expect(shifts[0].assignedVolunteerIds).toEqual(["v1", "v2"]);
+    expect(source.calls).toEqual([
+      {
+        where: { assignments: { some: { userId: "v1" } } },
+        orderBy: [{ start: "asc" }, { id: "asc" }],
+        include: withAssignments,
+      },
+    ]);
+  });
+
   it("gets a shift by id, or null when there is none", async () => {
     const repo = createPrismaShiftRepository(fakeSource([makeRow("s1")]));
 

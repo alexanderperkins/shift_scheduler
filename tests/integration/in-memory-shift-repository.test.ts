@@ -70,6 +70,40 @@ describe("in-memory ShiftRepository.listAll", () => {
   });
 });
 
+describe("in-memory ShiftRepository.listByVolunteer", () => {
+  const repo = createInMemoryShiftRepository([
+    makeShift("later", "2026-12-02T09:00:00.000Z", { assignedVolunteerIds: ["v1", "v2"] }),
+    makeShift("theirs", "2026-12-01T10:00:00.000Z", { assignedVolunteerIds: ["v2"] }),
+    makeShift("b", "2026-12-01T09:00:00.000Z", { assignedVolunteerIds: ["v1"] }),
+    makeShift("a", "2026-12-01T09:00:00.000Z", { assignedVolunteerIds: ["v1"], cancelled: true }),
+  ]);
+
+  it("returns only the volunteer's shifts, cancelled ones included, ordered by start then id", async () => {
+    const ids = (await repo.listByVolunteer("v1")).map((s) => s.id);
+
+    expect(ids).toEqual(["a", "b", "later"]);
+  });
+
+  it("never returns a shift the volunteer isn't on", async () => {
+    const shifts = await repo.listByVolunteer("v1");
+
+    expect(shifts.every((s) => s.assignedVolunteerIds.includes("v1"))).toBe(true);
+    expect(shifts.map((s) => s.id)).not.toContain("theirs");
+  });
+
+  it("returns nothing for a volunteer with no assignments", async () => {
+    expect(await repo.listByVolunteer("nobody")).toEqual([]);
+  });
+
+  it("does not let callers alter stored shifts by mutating the result", async () => {
+    const [first] = await repo.listByVolunteer("v1");
+    (first.assignedVolunteerIds as string[]).push("intruder");
+
+    const [again] = await repo.listByVolunteer("v1");
+    expect(again.assignedVolunteerIds).toEqual(["v1"]);
+  });
+});
+
 describe("in-memory ShiftRepository writes", () => {
   const input = {
     start: "2026-12-19T14:00:00.000Z",

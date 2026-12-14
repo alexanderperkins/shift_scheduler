@@ -22,6 +22,22 @@ describe.skipIf(!url)("Prisma ShiftRepository against PostgreSQL", () => {
     expect(seeded).toEqual(expected);
   });
 
+  it("lists only the shifts a volunteer is assigned to", async () => {
+    const shifts = await createPrismaShiftRepository(prisma).listByVolunteer("vol-ana");
+    const expected = seedShifts
+      .filter((s) => s.assignedVolunteerIds.includes("vol-ana"))
+      .map((s) => s.id)
+      .sort();
+
+    expect(shifts.every((s) => s.assignedVolunteerIds.includes("vol-ana"))).toBe(true);
+    expect(
+      shifts
+        .map((s) => s.id)
+        .filter((id) => expected.includes(id))
+        .sort(),
+    ).toEqual(expected);
+  });
+
   describe("concurrent signups", () => {
     const repo = createPrismaShiftRepository(prisma);
     const NOW = "2026-12-13T00:00:00.000Z";
