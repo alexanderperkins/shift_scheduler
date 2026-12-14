@@ -55,7 +55,10 @@ export default async function OrganizerLayout({ children }: { children: ReactNod
           <span className="rounded bg-side-active px-[7px] py-0.5 text-[11px] font-semibold">
             {roleLabel(user, orgId)}
           </span>
-          <Link href="/signin" className="text-side-text underline-offset-2 hover:text-white hover:underline">
+          <Link
+            href="/signin"
+            className="text-side-text underline-offset-2 hover:text-white hover:underline"
+          >
             Switch role
           </Link>
           {user && (

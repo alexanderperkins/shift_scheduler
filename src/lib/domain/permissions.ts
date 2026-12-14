@@ -51,5 +51,7 @@ export function toCurrentUser(record: UserRecord): CurrentUser {
 const ROLE_RANK: Readonly<Record<Role, number>> = { ORG_ADMIN: 0, ORGANIZER: 1, VOLUNTEER: 2 };
 
 function byPrimary(a: Membership, b: Membership): number {
-  return ROLE_RANK[a.role] - ROLE_RANK[b.role] || (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : 0);
+  return (
+    ROLE_RANK[a.role] - ROLE_RANK[b.role] || (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : 0)
+  );
 }

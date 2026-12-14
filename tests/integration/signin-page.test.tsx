@@ -7,9 +7,8 @@ const signOut = vi.fn();
 vi.mock("@/lib/auth/auth", () => ({ signIn, signOut }));
 
 const { default: SignInPage } = await import("@/app/signin/page");
-const { signInAsDemoAction, signInWithGitHubAction, signOutAction } = await import(
-  "@/app/signin/actions"
-);
+const { signInAsDemoAction, signInWithGitHubAction, signOutAction } =
+  await import("@/app/signin/actions");
 
 beforeEach(() => {
   vi.stubEnv("AUTH_DEMO_LOGIN", "true");
@@ -80,7 +79,10 @@ describe("sign-in actions", () => {
   it("signs in as the chosen demo user and returns to the callback url", async () => {
     await signInAsDemoAction(form({ userId: "vol-ana", callbackUrl: "/organizer/events/x" }));
 
-    expect(signIn).toHaveBeenCalledWith("demo", { userId: "vol-ana", redirectTo: "/organizer/events/x" });
+    expect(signIn).toHaveBeenCalledWith("demo", {
+      userId: "vol-ana",
+      redirectTo: "/organizer/events/x",
+    });
   });
 
   it("never redirects off-site after sign-in", async () => {

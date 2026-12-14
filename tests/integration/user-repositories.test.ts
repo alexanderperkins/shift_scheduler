@@ -22,7 +22,9 @@ describe("in-memory UserRepository", () => {
   });
 
   it("returns null for an unknown id", async () => {
-    expect(await createInMemoryUserRepository(seedUserRecords).findCurrentUser("nobody")).toBeNull();
+    expect(
+      await createInMemoryUserRepository(seedUserRecords).findCurrentUser("nobody"),
+    ).toBeNull();
   });
 
   it("has every demo account, with the name and role it is offered under", async () => {

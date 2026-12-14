@@ -15,7 +15,9 @@ export const metadata: Metadata = {
 type SignInPageProps = { searchParams: Promise<{ callbackUrl?: string | string[] }> };
 
 /** One-click demo sign-in for each role, plus GitHub when it is configured. */
-export default async function SignInPage({ searchParams }: SignInPageProps): Promise<React.JSX.Element> {
+export default async function SignInPage({
+  searchParams,
+}: SignInPageProps): Promise<React.JSX.Element> {
   const callbackUrl = safeCallbackUrl((await searchParams).callbackUrl);
   const demo = isDemoLoginEnabled(process.env);
   const github = isGitHubLoginEnabled(process.env);

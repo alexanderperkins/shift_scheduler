@@ -5,11 +5,17 @@ export const DEFAULT_CALLBACK_URL = "/organizer";
 const PROTECTED_PREFIXES = ["/organizer"];
 
 function isProtected(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
 
 /** The sign-in URL to send a signed-out visitor of a protected page to, or null to let the request through. */
-export function signInRedirect(pathname: string, search: string, isSignedIn: boolean): string | null {
+export function signInRedirect(
+  pathname: string,
+  search: string,
+  isSignedIn: boolean,
+): string | null {
   if (isSignedIn || !isProtected(pathname)) return null;
   return `/signin?callbackUrl=${encodeURIComponent(pathname + search)}`;
 }

@@ -30,9 +30,12 @@ describe("signInRedirect", () => {
 });
 
 describe("safeCallbackUrl", () => {
-  it.each(["/organizer", "/organizer/events/x?shift=s1", "/"])("keeps the same-origin path %s", (url) => {
-    expect(safeCallbackUrl(url)).toBe(url);
-  });
+  it.each(["/organizer", "/organizer/events/x?shift=s1", "/"])(
+    "keeps the same-origin path %s",
+    (url) => {
+      expect(safeCallbackUrl(url)).toBe(url);
+    },
+  );
 
   it.each([
     ["missing", undefined],

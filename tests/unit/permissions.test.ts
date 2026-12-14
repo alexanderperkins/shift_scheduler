@@ -9,7 +9,13 @@ import {
 
 function userWith(memberships: CurrentUser["memberships"]): CurrentUser {
   const [first] = memberships;
-  return { id: "u1", name: "Test User", memberships, orgId: first?.orgId ?? null, role: first?.role ?? null };
+  return {
+    id: "u1",
+    name: "Test User",
+    memberships,
+    orgId: first?.orgId ?? null,
+    role: first?.role ?? null,
+  };
 }
 
 describe("toCurrentUser", () => {

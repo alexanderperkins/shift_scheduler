@@ -27,7 +27,10 @@ function spyOn(users: UserRepository): UserRepository & { lookups: string[] } {
 
 describe("authorizeDemo", () => {
   it("signs in a demo account with only its id and name when demo login is on", async () => {
-    const result = await authorizeDemo({ userId: "user-organizer" }, { enabled: true, users: storedUsers() });
+    const result = await authorizeDemo(
+      { userId: "user-organizer" },
+      { enabled: true, users: storedUsers() },
+    );
 
     expect(result).toEqual({ id: "user-organizer", name: "Olivia Organizer" });
   });
