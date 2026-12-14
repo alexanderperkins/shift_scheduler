@@ -52,7 +52,7 @@ export function EventHeader({ event }: { event: OrgEvent }) {
       )}
       {open && (
         <div id="event-details" className="mt-2 max-w-2xl">
-          <EventForm key={event.id} event={event} />
+          <EventForm key={event.id} event={event} onSaved={() => setOpen(false)} />
         </div>
       )}
     </div>

@@ -18,6 +18,8 @@ import { validateEventInput, type EventInputErrors } from "@/lib/domain/event-in
 type EventFormProps = {
   /** The event to edit; omit to create one. */
   event?: OrgEvent;
+  /** Called after an existing event is saved, so the page can close the form. */
+  onSaved?: () => void;
 };
 
 const DENIED: Record<"forbidden" | "not-found", string> = {
@@ -26,7 +28,7 @@ const DENIED: Record<"forbidden" | "not-found", string> = {
 };
 
 /** Event details form. Validates in the browser for quick feedback; the Server Action validates again. */
-export function EventForm({ event }: EventFormProps) {
+export function EventForm({ event, onSaved }: EventFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const initial = {
@@ -63,6 +65,7 @@ export function EventForm({ event }: EventFormProps) {
         setErrors({});
         setMessage({ kind: "ok", text: event ? "Event saved." : "Event created. Now add shifts." });
         if (!event) router.push(`/organizer/events/${result.id}`);
+        else onSaved?.();
       } else if (result.status === "invalid") {
         setErrors(result.errors);
         setMessage({ kind: "error", text: "Fix the highlighted fields. Nothing was saved." });

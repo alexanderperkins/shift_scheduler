@@ -38,23 +38,13 @@ export default async function EventPage({ params, searchParams }: EventPageProps
       undefined,
     );
   const activeCount = shifts.filter((s) => !s.cancelled).length;
-  // The shift form stays hidden until Add shift or a row's Edit opens it.
+  // The shift form stays hidden until Add shift or a row's Edit opens it, and shows below the table.
   const formOpen = Boolean(editing) || query.add === "1";
 
   return (
     <div className="grid content-start gap-4">
       <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
       <EventHeader event={event} />
-      {formOpen && (
-        <div className="max-w-xl">
-          <ShiftForm
-            key={editing?.id ?? "new"}
-            eventId={event.id}
-            shift={editing}
-            suggestedStart={latestEnd}
-          />
-        </div>
-      )}
       <section className={card} aria-labelledby="h-shifts">
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <h2 id="h-shifts" className={cardTitle}>
@@ -76,6 +66,16 @@ export default async function EventPage({ params, searchParams }: EventPageProps
         <StaffingStats summary={summarizeStaffing(shifts)} />
         <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
       </section>
+      {formOpen && (
+        <div className="max-w-xl">
+          <ShiftForm
+            key={editing?.id ?? "new"}
+            eventId={event.id}
+            shift={editing}
+            suggestedStart={latestEnd}
+          />
+        </div>
+      )}
     </div>
   );
 }
