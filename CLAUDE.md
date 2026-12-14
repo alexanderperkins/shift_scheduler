@@ -10,7 +10,7 @@ Guidance for Claude Code when working in this repository.
 Event Shift Scheduler: organizers create shifts with staffing limits, assign volunteers, and see coverage status and double-booking warnings. Volunteers see their own shifts. The PRD above is the source of truth for behavior. If a request conflicts with it, ask before going ahead.
 
 Status: HW4 and HW5 done; P3 in progress. Done: staffing status (`src/lib/domain/staffing-status.ts`), conflict detection (domain: `src/lib/domain/conflicts.ts`), service hours calculation (domain: `src/lib/domain/service-hours.ts`, with the `AttendanceRecord` type in `attendance.ts`),
-the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), shift and event repositories (in-memory with seed data, and Prisma) in `src/lib/repositories/`, the `/shifts` list page with double-booking warning badges, and the organizer editor at `/organizer` (issue #9): event and shift create/edit, cancel/restore, input validation in `src/lib/domain/shift-input.ts` and `event-input.ts`, and the role check in `src/lib/organizer/organizer-service.ts`. Not started: an
+the volunteer signup check that blocks overlapping, full, cancelled, or duplicate signups (domain: `src/lib/domain/signup.ts`), shift and event repositories (in-memory with seed data, and Prisma) in `src/lib/repositories/`, the `/shifts` list page with double-booking warning badges, and the organizer editor at `/organizer` (issue #9): event and shift create/edit, cancel/restore, input validation in `src/lib/domain/shift-input.ts` and `event-input.ts`, and the role check in `src/lib/organizer/organizer-service.ts`; and sign-in with Auth.js (issue #11, see the Auth bullet below). Not started: `requireRole` (#12), an
 attendance repository and the hours UI, the signup repository method, Server Action, and UI, the volunteer view, and org admin.
 
 ## Context management
@@ -25,6 +25,7 @@ Follow the strategy in `docs/hw4/context-management.md` (imported above): one ta
 - **Vitest 5** for unit and integration tests
 - **ESLint 9** flat config (`eslint.config.mjs`). The `lint` script runs `eslint` directly, not `next lint`.
 - **PostgreSQL** on Neon, through **Prisma 7** (`prisma-client` generator + `@prisma/adapter-pg`). Schema in `prisma/schema.prisma`, config in `prisma.config.ts`, generated client in `src/generated/prisma` (gitignored, rebuilt by `postinstall`). The app uses `DATABASE_URL` (pooled); the Prisma CLI uses `DIRECT_URL`. See `.env.example`.
+- **Auth.js v5** (`next-auth@5` beta) with `@auth/prisma-adapter`. JWT sessions; the adapter's `Account`, `Session` and `VerificationToken` tables exist, but `Session` stays empty.
 - **E2E runner**: not installed yet. Playwright is the intended choice. Ask before adding it.
 
 ## Commands
@@ -50,7 +51,7 @@ npm run db:studio                 # browse the database
 - Before merging, pull `main` and run `npm run db:migrate` so your migration sits after your partner's.
 - Each developer uses their own Neon branch (`dev-<name>`). Never commit `.env`.
 
-`vitest.config.mts` resolves the `@/*` alias and runs tests in the Node environment (no jsdom). Test Server Components by rendering them to HTML with `renderToStaticMarkup` from `react-dom/server`; async pages can be awaited first (`renderToStaticMarkup(await Page())`). Anything that imports `next/font` (such as `layout.tsx`) can't be loaded in Vitest.
+`vitest.config.mts` resolves the `@/*` alias and runs tests in the Node environment (no jsdom). Test Server Components by rendering them to HTML with `renderToStaticMarkup` from `react-dom/server`; async pages can be awaited first (`renderToStaticMarkup(await Page())`). Anything that imports `next/font` (such as `layout.tsx`) can't be loaded in Vitest. Neither can `next-auth` (it imports `next/server` without an extension), so tests never load `src/lib/auth/auth.ts`: sign a user in or out with `vi.mock("@/lib/auth/session", () => ({ getSessionUserId }))`, and mock `@/lib/auth/auth` (`signIn`, `signOut`) in tests that render the sign-in page or the organizer layout. `session.ts` imports Auth.js lazily so that merely importing `getCurrentUser` stays loadable.
 
 ## Architecture decisions
 
@@ -60,7 +61,8 @@ npm run db:studio                 # browse the database
 - **Server-first.** Use Server Components by default. Add `"use client"` only for interactivity. Use Server Actions or route handlers for mutations.
 - **Time model.** Store timestamps as ISO 8601 UTC. Shifts are half-open intervals `[start, end)`, so back-to-back shifts don't overlap. Convert to local time only for display.
 - **Imports** use the `@/*` alias (maps to `./src/*`).
-- **Auth stub.** `getCurrentUser()` in `src/lib/auth/current-user.ts` returns a demo user until auth and `requireRole` land. `DEMO_USER_ROLE` (`ORGANIZER` default, `ORG_ADMIN`, `VOLUNTEER`, `SIGNED_OUT`) switches the role for manual testing. Mutations go through `src/lib/organizer/organizer-service.ts`, which checks the role against the org stored on the event before validating, so Server Actions stay thin wrappers.
+- **Auth.** Auth.js is set up in `src/lib/auth/auth.ts` (route handler `src/app/api/auth/[...nextauth]/route.ts`, sign-in page `/signin`). Providers: one-click demo sign-in (Credentials provider `demo`, only for the seeded `user-admin`, `user-organizer` and `vol-ana`, behind `AUTH_DEMO_LOGIN=true`), and GitHub OAuth when `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` and `DATABASE_URL` are set. The JWT holds only the user id and name; no roles. `getCurrentUser()` (`src/lib/auth/current-user.ts`) reads the id through `getSessionUserId()` (`src/lib/auth/session.ts`) and loads memberships fresh through `UserRepository` (`src/lib/repositories/`), returning `{ id, name, memberships, orgId, role }` (`orgId`/`role` come from the primary membership, `toCurrentUser` in `permissions.ts`). `src/proxy.ts` (Next 16's middleware) sends signed-out visitors of `/organizer/**` to `/signin` with a same-origin `callbackUrl` (`src/lib/auth/protected-paths.ts`); it checks sign-in only. Roles are checked on the server: mutations go through `src/lib/organizer/organizer-service.ts`, which checks the role against the org stored on the event before validating, so Server Actions stay thin wrappers. `requireRole` (#12) should wrap `getCurrentUser()`.
+- **Auth env vars.** `AUTH_SECRET` (required wherever auth runs, different per environment), `AUTH_DEMO_LOGIN`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`. The GitHub OAuth callback is `<origin>/api/auth/callback/github`. Vercel needs no `AUTH_URL`/`AUTH_TRUST_HOST`.
 - **Organizer UI** (`src/app/organizer/`) follows the "ops console" design: dark sidebar, forms beside a dense shift table, stats on top. Its colors are `ops-*`, `side-*` and `alarm` tokens in `globals.css`. Shift times are entered and shown in the browser's time zone (`src/lib/format/datetime-local.ts`, `LocalTime`) and stored as UTC.
 
 ## Coding conventions
@@ -122,7 +124,8 @@ Every PR is reviewed against `docs/p3/review-checklist.md`: the issue's acceptan
 
 ## Security notes (OWASP awareness)
 
-- **Broken access control (A01):** Enforce roles on the server for every mutation. Organizers manage their own org's events, volunteers see only their own shifts, and org admins manage organizers. Hiding buttons in the UI is not access control.
+- **Broken access control (A01):** Enforce roles on the server for every mutation. Organizers manage their own org's events, volunteers see only their own shifts, and org admins manage organizers. Hiding buttons in the UI is not access control, and neither is `src/proxy.ts`, which only checks sign-in.
+- **Demo sign-in:** with `AUTH_DEMO_LOGIN=true`, anyone with the URL can sign in as the demo org admin, organizer or volunteer. That is intended for the graded demo with fake seed data. Turn it off for any deployment with real data.
 - **Injection (A03):** When PostgreSQL lands, use only parameterized queries or ORM query builders. Never build SQL with string concatenation.
 - **XSS:** Rely on React's escaping. Don't use `dangerouslySetInnerHTML` with user content.
 - **Input validation:** Check types, ranges (`0 ≤ minStaff ≤ maxStaff`, `end > start`), and ID ownership on the server.
