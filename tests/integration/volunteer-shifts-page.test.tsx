@@ -77,14 +77,51 @@ describe("volunteer shifts page", () => {
   });
 
   it("disables Withdraw and Sign up once a shift has started", async () => {
-    // 16:30 UTC on Apr 17, 2027: shift-setup (mine) and shift-info-booth (open, not full) have both started.
+    // 16:30 UTC on Apr 17, 2027: shift-tickets (mine) and shift-info-booth (open, not full) have started
+    // but not ended.
     vi.setSystemTime(new Date("2027-04-17T16:30:00.000Z"));
 
     const html = await render();
 
-    expect(isDisabled(rowHtml(html, "shift-setup"), "Withdraw")).toBe(true);
     expect(isDisabled(rowHtml(html, "shift-info-booth"), "Sign up")).toBe(true);
     expect(isDisabled(rowHtml(html, "shift-tickets"), "Withdraw")).toBe(true);
+  });
+
+  it("shows a cancelled shift I'm on as cancelled, with no button", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-eli"));
+
+    const html = await render();
+
+    const row = rowHtml(html, "shift-delivery");
+    expect(row).toContain("Cancelled");
+    expect(row).not.toContain("<button");
+    expect(row).not.toContain("<form");
+  });
+
+  it("moves my ended shifts into a collapsed Ended shifts section and hides others' ended shifts", async () => {
+    // 20:30 UTC on Apr 17, 2027: every Spring Fair shift has ended; vol-ana was on setup and tickets.
+    vi.setSystemTime(new Date("2027-04-17T20:30:00.000Z"));
+
+    const html = await render();
+
+    const [main, ended] = html.split("<details");
+    expect(ended).toBeDefined();
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+    expect(ended).toContain("Ended shifts (2)");
+    for (const id of ["shift-setup", "shift-tickets"]) {
+      expect(main).not.toContain(`data-shift-id="${id}"`);
+      expect(rowHtml(ended, id)).not.toContain("<button");
+    }
+    for (const id of ["shift-info-booth", "shift-cleanup"]) {
+      expect(html).not.toContain(`data-shift-id="${id}"`);
+    }
+    expect(main).toContain('data-shift-id="shift-sorting"');
+  });
+
+  it("has no Ended shifts section when none of my shifts has ended", async () => {
+    const html = await render();
+
+    expect(html).not.toContain("<details");
   });
 
   it("does not show other volunteers' ids", async () => {

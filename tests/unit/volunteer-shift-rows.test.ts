@@ -24,7 +24,7 @@ function makeShift(id: string, start: string, overrides: Partial<Shift> = {}): S
 }
 
 describe("volunteerShiftRows", () => {
-  it("gives each shift its event name, spots left and whether it is mine or started", () => {
+  it("gives each shift its event name, spots left and whether it is mine, started, cancelled or ended", () => {
     const rows = volunteerShiftRows(
       [
         makeShift("open", "2026-12-05T13:00:00.000Z", { assignedVolunteerIds: ["vol-b"] }),
@@ -44,6 +44,8 @@ describe("volunteerShiftRows", () => {
         spotsLeft: 2,
         mine: true,
         started: true,
+        cancelled: false,
+        ended: false,
       },
       {
         shiftId: "open",
@@ -53,6 +55,8 @@ describe("volunteerShiftRows", () => {
         spotsLeft: 2,
         mine: false,
         started: false,
+        cancelled: false,
+        ended: false,
       },
     ]);
   });
@@ -79,7 +83,7 @@ describe("volunteerShiftRows", () => {
     expect(row.spotsLeft).toBe(0);
   });
 
-  it("leaves out cancelled shifts and orders by start, then id", () => {
+  it("leaves out cancelled shifts I'm not on and orders by start, then id", () => {
     const rows = volunteerShiftRows(
       [
         makeShift("b", "2026-12-05T13:00:00.000Z"),
@@ -93,6 +97,80 @@ describe("volunteerShiftRows", () => {
     );
 
     expect(rows.map((r) => r.shiftId)).toEqual(["early", "a", "b"]);
+  });
+
+  it("keeps a cancelled shift I'm on, marked cancelled, so I can see it was called off", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("called-off", "2026-12-05T13:00:00.000Z", {
+          cancelled: true,
+          assignedVolunteerIds: [ME],
+        }),
+      ],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      shiftId: "called-off",
+      mine: true,
+      cancelled: true,
+      ended: false,
+    });
+  });
+
+  it("keeps my ended shifts, marked ended, and leaves out ended shifts I wasn't on", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("my-past", "2026-12-05T08:00:00.000Z", {
+          end: "2026-12-05T10:00:00.000Z",
+          assignedVolunteerIds: [ME],
+        }),
+        makeShift("their-past", "2026-12-05T08:00:00.000Z", {
+          end: "2026-12-05T10:00:00.000Z",
+          assignedVolunteerIds: ["vol-b"],
+        }),
+        makeShift("later", "2026-12-05T13:00:00.000Z"),
+      ],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(rows.map((r) => [r.shiftId, r.ended])).toEqual([
+      ["my-past", true],
+      ["later", false],
+    ]);
+  });
+
+  it("marks a shift ending exactly now as ended (shifts are half-open)", () => {
+    const [row] = volunteerShiftRows(
+      [makeShift("s1", "2026-12-05T10:00:00.000Z", { end: NOW, assignedVolunteerIds: [ME] })],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(row.ended).toBe(true);
+  });
+
+  it("leaves out a cancelled shift I was on once it has ended", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("s1", "2026-12-05T08:00:00.000Z", {
+          end: "2026-12-05T10:00:00.000Z",
+          cancelled: true,
+          assignedVolunteerIds: [ME],
+        }),
+      ],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(rows).toEqual([]);
   });
 
   it("leaves out shifts whose event is not in the list", () => {
