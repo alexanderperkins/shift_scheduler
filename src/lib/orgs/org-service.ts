@@ -1,7 +1,6 @@
 import type { FieldErrors } from "@/lib/domain/field-parsing";
 import {
   checkInvite,
-  checkMemberChange,
   inviteExpiry,
   isOrgAdmin,
   parseRole,
@@ -172,26 +171,25 @@ export async function redeemInvite(
     return { status: "rejected", reason: check === "ok" ? "not-found" : check };
   }
   // The repository only redeems an unused invite, so two users racing for one link can't both join.
-  const redeemed = await deps.orgs.redeemInvite(invite.id, deps.user.id, deps.now());
-  if (!redeemed) return { status: "rejected", reason: "used" };
+  const outcome = await deps.orgs.redeemInvite(invite.id, deps.user.id, deps.now());
+  if (outcome !== "joined") return { status: "rejected", reason: outcome };
   return { status: "joined", orgId: invite.orgId, role: invite.role };
 }
 
-/** Checks the admin, the member and the last-admin rule, then applies the change. */
+/** Checks the admin role, then has the repository check the member and the last-admin rule and write. */
 async function changeMember(
   deps: OrgDeps,
   orgId: unknown,
   userId: unknown,
   newRole: Role | null,
-  apply: (orgId: string, userId: string) => Promise<void>,
 ): Promise<MemberChangeResult> {
   const id = adminOrgId(deps, orgId);
   if (id === null) return FORBIDDEN;
   if (typeof userId !== "string") return NOT_FOUND;
-  const check = checkMemberChange(await deps.orgs.listMembers(id), userId, newRole);
+  // The rule runs inside the repository's transaction, so a concurrent change can't slip past it.
+  const check = await deps.orgs.changeMember(id, userId, newRole);
   if (check === "not-member") return NOT_FOUND;
   if (check === "last-admin") return { status: "last-admin" };
-  await apply(id, userId);
   return { status: "saved" };
 }
 
@@ -205,7 +203,7 @@ export async function changeMemberRole(
   if (adminOrgId(deps, orgId) === null) return FORBIDDEN;
   const role = parseRole(rawRole);
   if (role === null) return BAD_ROLE;
-  return changeMember(deps, orgId, userId, role, (o, u) => deps.orgs.setRole(o, u, role));
+  return changeMember(deps, orgId, userId, role);
 }
 
 /** Removes a member from the org. The last admin can't be removed. */
@@ -214,7 +212,7 @@ export async function removeMember(
   orgId: unknown,
   userId: unknown,
 ): Promise<MemberChangeResult> {
-  return changeMember(deps, orgId, userId, null, (o, u) => deps.orgs.removeMember(o, u));
+  return changeMember(deps, orgId, userId, null);
 }
 
 /** The org page also reads the org's events and the shifts, to show each event's next shift. */

@@ -1,4 +1,4 @@
-import { sortMembers, type InviteRecord } from "@/lib/domain/org-admin";
+import { checkMemberChange, sortMembers, type InviteRecord } from "@/lib/domain/org-admin";
 import {
   toCurrentUser,
   type Membership,
@@ -41,6 +41,13 @@ export function createInMemoryOrgRepository(
     for (const m of user.memberships) addMember(m.orgId, user.id, m.role);
   }
 
+  const listMembersNow = (orgId: string) =>
+    sortMembers(
+      [...memberships.values()]
+        .filter((m) => m.orgId === orgId)
+        .map((m) => ({ userId: m.userId, name: names.get(m.userId) ?? UNNAMED, role: m.role })),
+    );
+
   function toRecord(invite: StoredInvite): InviteRecord {
     const { id, orgId, role, expiresAt, usedAt } = invite;
     return { id, orgId, role, expiresAt, usedAt };
@@ -60,16 +67,15 @@ export function createInMemoryOrgRepository(
       return orgs.get(orgId) ?? null;
     },
     async listMembers(orgId) {
-      const members = [...memberships.values()]
-        .filter((m) => m.orgId === orgId)
-        .map((m) => ({ userId: m.userId, name: names.get(m.userId) ?? UNNAMED, role: m.role }));
-      return sortMembers(members);
+      return listMembersNow(orgId);
     },
-    async setRole(orgId, userId, role) {
-      if (memberships.has(key(orgId, userId))) addMember(orgId, userId, role);
-    },
-    async removeMember(orgId, userId) {
-      memberships.delete(key(orgId, userId));
+    async changeMember(orgId, userId, newRole) {
+      // No await between the check and the write, so no other change can slip in between.
+      const check = checkMemberChange(listMembersNow(orgId), userId, newRole);
+      if (check !== "ok") return check;
+      if (newRole === null) memberships.delete(key(orgId, userId));
+      else addMember(orgId, userId, newRole);
+      return "ok";
     },
     async createInvite(input) {
       const invite: StoredInvite = { id: `invite-${nextId++}`, ...input, usedAt: null };
@@ -90,10 +96,11 @@ export function createInMemoryOrgRepository(
     },
     async redeemInvite(inviteId, userId, now) {
       const invite = invites.get(inviteId);
-      if (!invite || invite.usedAt !== null) return false;
+      if (!invite || invite.usedAt !== null) return "used";
+      if (memberships.has(key(invite.orgId, userId))) return "already-member";
       invites.set(inviteId, { ...invite, usedAt: now.toISOString() });
       addMember(invite.orgId, userId, invite.role);
-      return true;
+      return "joined";
     },
     membershipsOf(userId) {
       return [...memberships.values()]
