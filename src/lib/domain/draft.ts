@@ -1,6 +1,6 @@
-import type { AvailabilityWindow } from "@/lib/domain/availability";
+import { isAvailable, type AvailabilityWindow } from "@/lib/domain/availability";
 import type { Shift } from "@/lib/domain/shift";
-import type { SignupBlockReason } from "@/lib/domain/signup";
+import { checkSignup, type SignupBlockReason } from "@/lib/domain/signup";
 
 /** One assignment the AI proposes, with the reason it gave. */
 export type ProposedAssignment = {
@@ -39,10 +39,56 @@ export type DraftValidationInput = {
   readonly now: string;
 };
 
+/** The shifts with `volunteerId` added to `shiftId`, as new values. */
+function withAssignment(shifts: readonly Shift[], shiftId: string, volunteerId: string): Shift[] {
+  return shifts.map((shift) =>
+    shift.id === shiftId
+      ? { ...shift, assignedVolunteerIds: [...shift.assignedVolunteerIds, volunteerId] }
+      : shift,
+  );
+}
+
+/** Why one proposal is rejected, given the shifts as they stand after earlier accepted proposals. */
+function rejectionFor(
+  input: DraftValidationInput,
+  shifts: readonly Shift[],
+  proposal: ProposedAssignment,
+): Omit<RejectedAssignment, keyof ProposedAssignment> | null {
+  const target = shifts.find((shift) => shift.id === proposal.shiftId);
+  // A shift of another event counts as unknown, so a draft only ever touches its own event.
+  if (!target || target.eventId !== input.eventId) return { rejection: "unknown-shift" };
+
+  const signup = checkSignup(shifts, proposal.volunteerId, proposal.shiftId, input.now);
+  if (!signup.allowed) {
+    if (signup.reason === "overlap" && input.volunteerIds.includes(proposal.volunteerId)) {
+      return { rejection: "overlap", conflictingShiftIds: signup.conflictingShiftIds };
+    }
+    if (signup.reason !== "overlap") return { rejection: signup.reason };
+  }
+  if (!input.volunteerIds.includes(proposal.volunteerId)) return { rejection: "not-volunteer" };
+  if (!isAvailable(input.availability, proposal.volunteerId, target)) {
+    return { rejection: "not-available" };
+  }
+  return null;
+}
+
 /**
  * Checks each proposed assignment, in order, against the manual signup rules and the
  * volunteer's availability. Accepted proposals count toward later ones (staffing and overlaps).
+ * A draft only ever adds people: nobody already on a shift is moved or removed.
  */
-export function validateDraft(_input: DraftValidationInput): DraftValidation {
-  throw new Error("not implemented");
+export function validateDraft(input: DraftValidationInput): DraftValidation {
+  let shifts: readonly Shift[] = input.shifts;
+  const accepted: ProposedAssignment[] = [];
+  const rejected: RejectedAssignment[] = [];
+  for (const proposal of input.proposed) {
+    const rejection = rejectionFor(input, shifts, proposal);
+    if (rejection) {
+      rejected.push({ ...proposal, ...rejection });
+    } else {
+      accepted.push(proposal);
+      shifts = withAssignment(shifts, proposal.shiftId, proposal.volunteerId);
+    }
+  }
+  return { accepted, rejected };
 }
