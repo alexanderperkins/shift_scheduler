@@ -1,9 +1,7 @@
 import { changeRoleAction, removeMemberAction } from "@/app/orgs/actions";
 import { dangerButton, input, secondaryButton } from "@/app/orgs/_components/styles";
-import type { OrgMember } from "@/lib/domain/org-admin";
+import { ROLES, type OrgMember } from "@/lib/domain/org-admin";
 import { ROLE_LABELS } from "@/lib/format/role-label";
-
-const ROLES = ["ORG_ADMIN", "ORGANIZER", "VOLUNTEER"] as const;
 
 /**
  * The org's members, each with a role form and a remove button. Both are plain form posts, so they

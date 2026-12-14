@@ -4,11 +4,13 @@ import { useActionState } from "react";
 import { createInviteAction, type InviteState } from "@/app/orgs/actions";
 import { errorBanner, input, label, okBanner, primaryButton } from "@/app/orgs/_components/styles";
 import { useInBrowser } from "@/app/organizer/_components/use-in-browser";
+import { ROLES as ALL_ROLES } from "@/lib/domain/org-admin";
 import { ROLE_LABELS } from "@/lib/format/role-label";
 import { formatShiftDay, type FormatOptions } from "@/lib/format/shift-time";
 
 const INITIAL: InviteState = {};
-const ROLES = ["VOLUNTEER", "ORGANIZER", "ORG_ADMIN"] as const;
+/** Lowest first, so the default (volunteer) leads the list. */
+const ROLES = [...ALL_ROLES].reverse();
 /** Server rendering and hydration use a fixed zone and locale; the browser then uses its own. */
 const SERVER_FORMAT: FormatOptions = { timeZone: "UTC", locale: "en-US" };
 

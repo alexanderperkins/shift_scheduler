@@ -37,7 +37,8 @@ export type OrgMember = { readonly userId: string; readonly name: string; readon
 
 export type MemberChangeCheck = "ok" | "not-member" | "last-admin";
 
-const ROLES: readonly Role[] = ["ORG_ADMIN", "ORGANIZER", "VOLUNTEER"];
+/** Every role, highest first. */
+export const ROLES: readonly Role[] = ["ORG_ADMIN", "ORGANIZER", "VOLUNTEER"];
 
 /** The role named by untrusted input, or null when it is not one of the schema roles. */
 export function parseRole(input: unknown): Role | null {

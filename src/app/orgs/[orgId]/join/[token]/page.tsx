@@ -5,11 +5,10 @@ import { joinOrgAction } from "@/app/orgs/actions";
 import { OrgShell } from "@/app/orgs/_components/org-shell";
 import { card, muted, primaryButton } from "@/app/orgs/_components/styles";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { orgDeps } from "@/lib/orgs/org-deps";
 import type { InviteCheck } from "@/lib/domain/org-admin";
 import { ROLE_LABELS } from "@/lib/format/role-label";
-import { newInviteToken } from "@/lib/orgs/invite-token";
 import { previewInvite } from "@/lib/orgs/org-service";
-import { getOrgRepository } from "@/lib/repositories";
 import { HOME_PATH, orgJoinPath } from "@/lib/routes";
 
 export const dynamic = "force-dynamic";
@@ -32,11 +31,7 @@ export default async function JoinPage({ params }: JoinPageProps) {
   const [{ orgId, token }, user] = await Promise.all([params, getCurrentUser()]);
   if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(orgJoinPath(orgId, token))}`);
 
-  const preview = await previewInvite(
-    { user, orgs: getOrgRepository(), now: () => new Date(), newToken: newInviteToken },
-    orgId,
-    token,
-  );
+  const preview = await previewInvite(orgDeps(user), orgId, token);
 
   if (preview.check === "ok" && preview.role) {
     return (

@@ -5,11 +5,10 @@ import { MemberTable } from "@/app/orgs/_components/member-table";
 import { OrgShell } from "@/app/orgs/_components/org-shell";
 import { card, errorBanner, muted, okBanner, sectionHeading } from "@/app/orgs/_components/styles";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { orgDeps } from "@/lib/orgs/org-deps";
 import { ROLE_LABELS } from "@/lib/format/role-label";
 import { formatShiftDay } from "@/lib/format/shift-time";
-import { newInviteToken } from "@/lib/orgs/invite-token";
 import { loadOrgAdmin } from "@/lib/orgs/org-service";
-import { getOrgRepository } from "@/lib/repositories";
 import { orgAdminPath } from "@/lib/routes";
 
 // Read on every request so member changes show up immediately.
@@ -40,10 +39,7 @@ export default async function OrgAdminPage({ params, searchParams }: OrgAdminPag
   const [{ orgId }, query, user] = await Promise.all([params, searchParams, getCurrentUser()]);
   if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(orgAdminPath(orgId))}`);
 
-  const view = await loadOrgAdmin(
-    { user, orgs: getOrgRepository(), now: () => new Date(), newToken: newInviteToken },
-    orgId,
-  );
+  const view = await loadOrgAdmin(orgDeps(user), orgId);
   if (view.status === "not-found") notFound();
   if (view.status === "forbidden") {
     return (

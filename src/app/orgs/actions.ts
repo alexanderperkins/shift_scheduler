@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { FieldErrors } from "@/lib/domain/field-parsing";
 import type { Role } from "@/lib/domain/permissions";
-import { newInviteToken } from "@/lib/orgs/invite-token";
 import {
   changeMemberRole,
   createInvite,
@@ -15,19 +14,14 @@ import {
   type MemberChangeResult,
   type OrgDeps,
 } from "@/lib/orgs/org-service";
-import { getOrgRepository } from "@/lib/repositories";
+import { orgDeps } from "@/lib/orgs/org-deps";
 import { HOME_PATH, orgAdminPath, orgJoinPath } from "@/lib/routes";
 
 // Thin wrappers: the role checks and validation live in org-service.ts. Every form field comes
 // from the browser, so each one is treated as untrusted.
 
 async function deps(): Promise<OrgDeps> {
-  return {
-    user: await getCurrentUser(),
-    orgs: getOrgRepository(),
-    now: () => new Date(),
-    newToken: newInviteToken,
-  };
+  return orgDeps(await getCurrentUser());
 }
 
 function field(form: FormData, name: string): string {
