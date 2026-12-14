@@ -1,30 +1,63 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { SiteNav } from "@/app/_components/site-nav";
 import { DashboardView } from "@/app/organizer/_components/dashboard-view";
-import { NoAccess } from "@/app/organizer/_components/no-access";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loadDashboard } from "@/lib/organizer/dashboard-service";
 import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { ORGANIZER_DASHBOARD_PATH, ORGANIZER_EVENTS_PATH } from "@/lib/routes";
 
 // Read on every request so staffing changes and the clock are always current.
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Dashboard · Event Shift Scheduler",
+};
 
 type DashboardPageProps = {
   searchParams: Promise<{ show?: string | string[] }>;
 };
 
+/**
+ * The organizer dashboard, in the home page's light style (outside the organizer console's layout).
+ * The role is checked in loadDashboard on the server, not by hiding links.
+ */
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const [query, user] = await Promise.all([searchParams, getCurrentUser()]);
+  if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(ORGANIZER_DASHBOARD_PATH)}`);
   const includePast = query.show === "all";
   const result = await loadDashboard(
     { user, events: getEventRepository(), shifts: getShiftRepository(), now: () => new Date() },
     { includePast },
   );
-  // The role is checked in loadDashboard on the server, not by hiding links.
-  if (result.status !== "ok") return <NoAccess />;
 
   return (
-    <div className="grid content-start gap-4">
-      <h1 className="m-0 text-[clamp(24px,3vw,30px)] leading-tight font-semibold">Dashboard</h1>
-      <DashboardView dashboard={result.dashboard} includePast={includePast} />
+    <div className="flex min-h-screen flex-1 flex-col bg-[#f6f6f3] font-sans text-[#1a1a1a]">
+      <SiteNav userName={user.name} />
+      <main className="mx-auto box-border flex w-full max-w-[1200px] flex-col gap-6 px-6 pt-8 pb-14">
+        {result.status === "ok" ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="m-0 text-[30px] font-bold tracking-tight">Dashboard</h1>
+              <Link
+                href={ORGANIZER_EVENTS_PATH}
+                className="inline-block rounded-lg bg-[#0f766e] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#115e59]"
+              >
+                Manage events
+              </Link>
+            </div>
+            <DashboardView dashboard={result.dashboard} includePast={includePast} />
+          </>
+        ) : (
+          <div className="rounded-[14px] border border-[#e5e5e0] bg-white p-6">
+            <h1 className="m-0 text-xl font-bold">You don&apos;t have access to this page</h1>
+            <p className="m-0 mt-2 text-[15px] text-[#5f5f58]">
+              Only organizers and org admins can see the dashboard.
+            </p>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

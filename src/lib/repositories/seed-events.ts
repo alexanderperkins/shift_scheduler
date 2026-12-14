@@ -3,6 +3,13 @@ import type { OrgEvent } from "@/lib/domain/event";
 /** The demo org. Matches `org` in prisma/seed.ts. */
 export const DEMO_ORG_ID = "org-demo";
 
+/** The demo org's name and slug, served by the in-memory org repository. Matches `org` in prisma/seed.ts. */
+export const DEMO_ORG = {
+  id: DEMO_ORG_ID,
+  name: "Northeastern Volunteer Club",
+  slug: "nu-volunteer-club",
+};
+
 /** Demo events for the in-memory repository. Ids match the `eventId`s in seed-shifts.ts and the events in prisma/seed.ts. */
 export const seedEvents: readonly OrgEvent[] = [
   {

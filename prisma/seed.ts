@@ -9,6 +9,8 @@ import { PrismaClient, type EventCategory } from "../src/generated/prisma/client
 import { seedAvailability } from "../src/lib/repositories/seed-availability";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
 import { seedUsers } from "../src/lib/repositories/seed-users";
+// Demo invite links (#20).
+import { seedInvites } from "../src/lib/repositories/seed-invites";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
@@ -53,6 +55,8 @@ async function main(): Promise<void> {
 
   for (const { role, ...user } of users) {
     await prisma.user.upsert({ where: { id: user.id }, update: {}, create: user });
+    // The newcomer (role null) starts in no org.
+    if (role === null) continue;
     await prisma.membership.upsert({
       where: { userId_orgId: { userId: user.id, orgId: org.id } },
       update: { role },
@@ -66,6 +70,17 @@ async function main(): Promise<void> {
       update: {},
       create: { ...event, orgId: org.id, status: "PUBLISHED" },
     });
+  }
+
+  // Demo invite links (#20). Re-seeding resets them, so the open links work again for the next demo.
+  for (const { id, usedAt, expiresAt, ...invite } of seedInvites) {
+    const data = {
+      ...invite,
+      expiresAt: new Date(expiresAt),
+      usedAt: usedAt ? new Date(usedAt) : null,
+      usedById: usedAt ? "vol-ben" : null,
+    };
+    await prisma.invite.upsert({ where: { id }, update: data, create: { id, ...data } });
   }
 
   for (const shift of seedShifts) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeCallbackUrl, signInRedirect } from "@/lib/auth/protected-paths";
 
 describe("signInRedirect", () => {
-  it.each(["/organizer", "/organizer/events/spring-fair"])(
+  it.each(["/organizer", "/organizer/events/spring-fair", "/orgs/new", "/orgs/org-1/join/tok"])(
     "sends a signed-out visitor of %s to sign-in, with the page as the callback",
     (pathname) => {
       expect(signInRedirect(pathname, "", false)).toBe(
@@ -21,7 +21,7 @@ describe("signInRedirect", () => {
     expect(signInRedirect("/organizer/events/x", "", true)).toBeNull();
   });
 
-  it.each(["/", "/shifts", "/signin", "/api/auth/session", "/organizers"])(
+  it.each(["/", "/shifts", "/signin", "/api/auth/session", "/organizers", "/orgsx"])(
     "lets a signed-out visitor see the public path %s",
     (pathname) => {
       expect(signInRedirect(pathname, "", false)).toBeNull();

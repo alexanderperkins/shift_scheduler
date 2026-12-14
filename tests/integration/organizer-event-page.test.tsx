@@ -17,9 +17,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: EventPage } = await import("@/app/organizer/events/[eventId]/page");
-const { default: NewEventPage } = await import("@/app/organizer/events/new/page");
-const { default: OrganizerLayout } = await import("@/app/organizer/layout");
+const { default: EventPage } = await import("@/app/organizer/(console)/events/[eventId]/page");
+const { default: NewEventPage } = await import("@/app/organizer/(console)/events/new/page");
+const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");

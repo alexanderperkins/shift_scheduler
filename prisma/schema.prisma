@@ -106,6 +106,7 @@ model Org {
 
   memberships Membership[]
   events      Event[]
+  invites     Invite[]
 }
 
 /// A user's role in one org. A user can belong to several orgs with a different role in each.
@@ -121,6 +122,24 @@ model Membership {
 
   @@unique([userId, orgId])
   @@index([orgId])
+}
+
+/// A single-use invite link to join an org with a role (issue #20). Only a SHA-256 hash of the link's token is stored.
+/// createdById and usedById are plain user ids, not relations, so the shared User model stays unchanged.
+model Invite {
+  id          String    @id @default(cuid())
+  orgId       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  usedAt      DateTime? @db.Timestamptz(3)
+  usedById    String?
+  createdById String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  org Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, expiresAt])
 }
 
 model Event {

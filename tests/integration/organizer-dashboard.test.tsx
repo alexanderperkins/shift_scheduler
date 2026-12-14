@@ -21,8 +21,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { default: DashboardPage } = await import("@/app/organizer/dashboard/page");
-const { default: OrganizerLayout } = await import("@/app/organizer/layout");
-const { default: OrganizerPage } = await import("@/app/organizer/page");
+const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
+const { default: OrganizerPage } = await import("@/app/organizer/(console)/page");
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
@@ -172,6 +172,22 @@ describe("dashboard page", () => {
     expect(html).not.toContain('data-shift-id="shift-delivery"');
   });
 
+  it("uses the home page's top bar, not the organizer console's", async () => {
+    const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
+
+    expect(html).toMatch(/<nav aria-label="Main"/);
+    expect(html).toContain("My availability");
+    expect(html).not.toContain('aria-label="Sections"');
+    expect(html).toMatch(/<h1[^>]*>Dashboard/);
+  });
+
+  it("links an organizer to the console to manage events and to each shift", async () => {
+    const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
+
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/events"[^>]*>Manage events/);
+    expect(html).toMatch(/href="\/organizer\/events\/spring-fair\?shift=/);
+  });
+
   it("shows no shift data to a volunteer", async () => {
     getSessionUserId.mockResolvedValue("vol-ana");
 
@@ -179,6 +195,14 @@ describe("dashboard page", () => {
 
     expect(html).toContain("You don&#x27;t have access");
     expect(html).not.toContain("data-shift-id");
+    expect(html).toMatch(/<nav aria-label="Main"/);
+  });
+
+  it("sends a signed-out visitor to sign-in", async () => {
+    getSessionUserId.mockResolvedValue(null);
+    await expect(DashboardPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      "NEXT_REDIRECT /signin?callbackUrl=%2Forganizer%2Fdashboard",
+    );
   });
 });
 

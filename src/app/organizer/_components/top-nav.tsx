@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const TABS = [
+type Tab = { href: string; label: string; matches: (pathname: string) => boolean };
+
+const TABS: readonly Tab[] = [
   {
     href: "/organizer/dashboard",
     label: "Dashboard",
@@ -14,7 +16,7 @@ const TABS = [
     label: "Events",
     matches: (p: string) => p.startsWith("/organizer/events"),
   },
-] as const;
+];
 
 /** The header's section tabs. The current section gets the alarm underline. */
 export function TopNav() {
