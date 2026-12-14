@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { removeAvailabilityAction } from "@/app/availability/actions";
+import { AvailabilityCalendar } from "@/app/availability/_components/availability-calendar";
 import { AvailabilityForm } from "@/app/availability/_components/availability-form";
 import { LocalRange } from "@/app/availability/_components/local-range";
 import { card, cardTitle, smallDangerButton } from "@/app/organizer/_components/styles";
@@ -61,16 +62,17 @@ export default async function AvailabilityPage() {
 
   return (
     <div className="min-h-screen flex-1 bg-ops-bg px-4 pt-6 pb-12 font-sans text-sm text-ops-ink">
-      <main className="mx-auto grid max-w-2xl gap-4">
+      <main className="mx-auto grid max-w-5xl gap-4">
         <div>
           <Link href="/" className="text-xs text-ops-muted hover:underline">
             ← Home
           </Link>
           <h1 className="mt-1 text-xl font-semibold">My availability</h1>
         </div>
+        <AvailabilityCalendar windows={result.windows} />
         <section className={card} aria-labelledby="h-windows">
           <h2 id="h-windows" className={`${cardTitle} mb-2`}>
-            When I can work
+            All my windows
           </h2>
           <WindowList windows={result.windows} />
         </section>

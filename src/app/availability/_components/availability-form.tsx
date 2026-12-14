@@ -28,7 +28,7 @@ export function AvailabilityForm() {
     <section className={card} aria-labelledby="h-add-availability">
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
         <h2 id="h-add-availability" className={cardTitle}>
-          Add availability
+          Add exact times
         </h2>
         <p className="m-0 flex-1 text-xs text-ops-muted">Times are in your local time zone.</p>
       </div>
@@ -69,7 +69,7 @@ function AvailabilityFields() {
       } else {
         setMessage({
           kind: "error",
-          text: "Only volunteers can set availability. Nothing was saved.",
+          text: "Sign in again to save availability. Nothing was saved.",
         });
       }
     });

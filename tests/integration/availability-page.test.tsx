@@ -33,10 +33,13 @@ describe("availability page", () => {
     expect(html).toContain(">Remove<");
   });
 
-  it("shows the add form", async () => {
+  it("shows the week calendar and the exact-times form", async () => {
     const html = await render("vol-ana");
 
-    expect(html).toContain("Add availability");
+    // The calendar depends on the browser's time zone, so the server renders its placeholder.
+    expect(html).toContain('aria-labelledby="h-calendar"');
+    expect(html).toContain("Loading calendar…");
+    expect(html).toContain("Add exact times");
   });
 
   it("sends a signed-out visitor to sign-in", async () => {
@@ -50,7 +53,7 @@ describe("availability page", () => {
   it("lets an organizer who is not a volunteer set their own availability, without seeing anyone else's", async () => {
     const html = await render("user-organizer");
 
-    expect(html).toContain("Add availability");
+    expect(html).toContain("Add exact times");
     expect(html).not.toContain("Only volunteers");
     expect(html).not.toContain("avail-ana-fair");
   });
