@@ -22,7 +22,7 @@ const UTC = { timeZone: "UTC", locale: "en-US" };
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
-  // Before the seeded shifts (Dec 5 and 6), so they are all upcoming.
+  // Before the seeded shifts (Apr 17 and 18, 2027), so they are all upcoming.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-01T12:00:00.000Z"));
 });
