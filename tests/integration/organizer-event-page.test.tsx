@@ -143,6 +143,7 @@ describe("organizer layout", () => {
     const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 
     expect(html).toContain("You don&#x27;t have access");
+    expect(html).not.toContain("/organizer/events/spring-fair");
     expect(html).not.toContain("/organizer/events/food-drive");
   });
 
