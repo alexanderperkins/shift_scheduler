@@ -22,7 +22,8 @@ export type UserRecord = {
   readonly memberships: readonly Membership[];
 };
 
-const EVENT_MANAGER_ROLES: readonly Role[] = ["ORGANIZER", "ORG_ADMIN"];
+/** The roles that may create and edit an org's events and shifts. */
+export const EVENT_MANAGER_ROLES: readonly Role[] = ["ORGANIZER", "ORG_ADMIN"];
 
 /** True when `user` is an organizer or org admin of `orgId`. Signed-out visitors (null) never are. */
 export function canManageEvents(user: CurrentUser | null, orgId: string): boolean {

@@ -28,11 +28,19 @@ const select = {
 
 const order = [{ name: "asc" }, { id: "asc" }] satisfies Prisma.EventOrderByWithRelationInput[];
 
+/** The filter Browse events (#21) sends; keys are left out when that filter is off. */
+export type PublishedEventWhere = {
+  orgId: { in: string[] };
+  status: "PUBLISHED";
+  category?: { in: EventCategory[] };
+  name?: { contains: string; mode: "insensitive" };
+};
+
 /** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
 export interface EventRowSource {
   event: {
     findMany(args: {
-      where: { orgId: string };
+      where: { orgId: string } | PublishedEventWhere;
       orderBy: typeof order;
       select: typeof select;
     }): Promise<EventRow[]>;
@@ -70,6 +78,15 @@ export function createPrismaEventRepository(db: EventRowSource): EventRepository
   return {
     async listByOrg(orgId) {
       const rows = await db.event.findMany({ where: { orgId }, orderBy: order, select });
+      return rows.map(toEvent);
+    },
+    async listPublished({ orgIds, categories, name }) {
+      if (orgIds.length === 0) return [];
+      const where: PublishedEventWhere = { orgId: { in: [...orgIds] }, status: "PUBLISHED" };
+      if (categories.length > 0) where.category = { in: [...categories] };
+      // Prisma sends this as a bound parameter (ILIKE); the text never becomes SQL.
+      if (name !== "") where.name = { contains: name, mode: "insensitive" };
+      const rows = await db.event.findMany({ where, orderBy: order, select });
       return rows.map(toEvent);
     },
     async get(id) {

@@ -4,7 +4,8 @@ import {
   type EventInputErrors,
   type EventInputRaw,
 } from "@/lib/domain/event-input";
-import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
+import { ForbiddenError, requireRole } from "@/lib/auth/require-role";
+import { canManageEvents, EVENT_MANAGER_ROLES, type CurrentUser } from "@/lib/domain/permissions";
 import {
   validateShiftInput,
   type ShiftInputErrors,
@@ -35,16 +36,27 @@ type Denied = { readonly status: "forbidden" } | { readonly status: "not-found" 
 const FORBIDDEN = { status: "forbidden" } as const;
 const NOT_FOUND = { status: "not-found" } as const;
 
-/** Loads an event and checks, against the org stored on it, that the user may manage it. */
+/**
+ * Loads an event and checks, against the org stored on it, that the user may manage it.
+ * requireRole runs on the injected user; its ForbiddenError becomes a "forbidden" result here, so
+ * Server Actions return it to the form instead of throwing to the client.
+ */
 async function authorizeEvent(deps: OrganizerDeps, eventId: unknown): Promise<OrgEvent | Denied> {
   if (typeof eventId !== "string") return NOT_FOUND;
   const event = await deps.events.get(eventId);
   if (!event) return NOT_FOUND;
-  return canManageEvents(deps.user, event.orgId) ? event : FORBIDDEN;
+  try {
+    await requireRole(event.orgId, EVENT_MANAGER_ROLES, async () => deps.user);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN;
+    throw error;
+  }
+  return event;
 }
 
+/** Matches only the two denial results: an OrgEvent has its own `status` (DRAFT or PUBLISHED). */
 function isDenied<T extends object>(value: T | Denied): value is Denied {
-  return "status" in value;
+  return value === FORBIDDEN || value === NOT_FOUND;
 }
 
 /** Creates an event in `orgId`. The role is checked before the input, so outsiders see no field errors. */
