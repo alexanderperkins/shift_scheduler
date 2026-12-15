@@ -1,4 +1,5 @@
 import { DraftAgentError, type DraftAgent, type DraftAgentInput } from "@/lib/ai/draft-agent";
+import { draftCooldownLeft } from "@/lib/domain/draft-cooldown";
 import {
   planInvitations,
   withPendingInvitations,
@@ -34,6 +35,7 @@ export type DraftDeps = {
 export type DraftScheduleResult =
   | { readonly status: "saved"; readonly run: DraftRun }
   | { readonly status: "failed"; readonly message: string }
+  | { readonly status: "cooling-down"; readonly retryAfterSeconds: number }
   | { readonly status: "forbidden" }
   | { readonly status: "not-found" };
 
@@ -95,7 +97,7 @@ async function loadDraftInput(
 
 /**
  * Runs the drafter for an event the user manages, checks every proposal with validateDraft and
- * saves the run as a DraftRun. Nobody is signed up or invited: that happens only on publish (#17).
+ * saves the run as a DraftRun. A minute must pass after a Claude draft of the event (draftCooldownLeft). Nobody is signed up or invited: that happens only on publish (#17).
  */
 export async function draftSchedule(
   deps: DraftDeps,
@@ -104,6 +106,11 @@ export async function draftSchedule(
   const auth = await authorize(deps, eventId);
   if (isDenied(auth)) return auth;
   const { event, user } = auth;
+  const retryAfterSeconds = draftCooldownLeft(
+    await deps.drafts.latestForEvent(event.id),
+    deps.now().toISOString(),
+  );
+  if (retryAfterSeconds > 0) return { status: "cooling-down", retryAfterSeconds };
   const loaded = await loadDraftInput(deps, event);
   if (!loaded) return { status: "forbidden" };
   const { input } = loaded;

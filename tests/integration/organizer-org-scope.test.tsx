@@ -143,6 +143,14 @@ describe("creating an event", () => {
     expect((await getEventRepository().get(result.id))?.orgId).toBe(secondOrgId);
   });
 
+  it("treats an empty org id like a missing one and uses the user's first managed org", async () => {
+    const result = await saveEventAction(null, fields, "");
+
+    expect(result.status).toBe("saved");
+    if (result.status !== "saved") return;
+    expect((await getEventRepository().get(result.id))?.orgId).toBe("org-demo");
+  });
+
   it("refuses an org the user doesn't manage and saves nothing", async () => {
     expect(await saveEventAction(null, fields, "org-someone-else")).toEqual({
       status: "forbidden",
