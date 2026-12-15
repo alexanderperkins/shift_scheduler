@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AvailabilityWindow } from "@/lib/domain/availability";
 import {
+  isDraftRejectionReason,
   validateDraft,
   type DraftValidationInput,
   type ProposedAssignment,
@@ -306,5 +307,27 @@ describe("validateDraft: org membership", () => {
     expect(run({ shifts, availability, proposed: [proposal] }).rejected).toEqual([
       { ...proposal, rejection: "not-volunteer" },
     ]);
+  });
+});
+
+describe("isDraftRejectionReason", () => {
+  it("accepts every reason validateDraft can give", () => {
+    for (const reason of [
+      "unknown-shift",
+      "shift-cancelled",
+      "shift-started",
+      "already-assigned",
+      "shift-full",
+      "overlap",
+      "not-volunteer",
+      "not-available",
+    ]) {
+      expect(isDraftRejectionReason(reason)).toBe(true);
+    }
+  });
+
+  it("rejects anything else", () => {
+    expect(isDraftRejectionReason("made-up")).toBe(false);
+    expect(isDraftRejectionReason("")).toBe(false);
   });
 });

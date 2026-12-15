@@ -131,4 +131,17 @@ describe("Prisma DraftRunRepository", () => {
     expect(run?.accepted).toEqual([{ shiftId: "s1", volunteerId: "vol-a", reason: "ok" }]);
     expect(run?.rejected).toEqual([]);
   });
+
+  it("drops stored rejections whose reason is not a known rejection reason", async () => {
+    const kept = { shiftId: "s1", volunteerId: "vol-a", reason: "ok", rejection: "shift-full" };
+    const row = {
+      ...rowFrom(newRun("evt-1", "2026-12-14T10:00:00.000Z")),
+      rejected: [kept, { shiftId: "s2", volunteerId: "vol-b", reason: "ok", rejection: "made-up" }],
+    };
+    const { source } = fakeSource(row);
+
+    const run = await createPrismaDraftRunRepository(source).latestForEvent("evt-1");
+
+    expect(run?.rejected).toEqual([kept]);
+  });
 });
