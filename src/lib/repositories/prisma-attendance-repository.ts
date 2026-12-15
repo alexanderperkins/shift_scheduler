@@ -1,6 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
+import type { AttendanceRecord } from "@/lib/domain/attendance";
+import { canCheckIn, canCheckOut, canConfirm } from "@/lib/domain/check-in";
 import type { AttendanceRepository } from "@/lib/repositories/attendance-repository";
-import { include as shiftInclude, type ShiftRow } from "@/lib/repositories/prisma-shift-repository";
+import {
+  include as shiftInclude,
+  lockVolunteerAndShift,
+  toShift,
+  type ShiftRow,
+} from "@/lib/repositories/prisma-shift-repository";
 
 /** The columns this repository reads from the `Attendance` table. */
 export type AttendanceRow = {
@@ -71,6 +78,87 @@ export interface AttendanceRowSource {
   };
 }
 
-export function createPrismaAttendanceRepository(_db: AttendanceRowSource): AttendanceRepository {
-  throw new Error("not implemented yet");
+function toRecord(row: AttendanceRow): AttendanceRecord {
+  return {
+    id: row.id,
+    volunteerId: row.volunteerId,
+    shiftId: row.shiftId,
+    checkIn: row.checkIn.toISOString(),
+    checkOut: row.checkOut ? row.checkOut.toISOString() : null,
+    confirmed: row.confirmedById !== null,
+  };
+}
+
+export function createPrismaAttendanceRepository(db: AttendanceRowSource): AttendanceRepository {
+  async function list(where: { volunteerId: string } | { shiftId: { in: string[] } }) {
+    const rows = await db.attendance.findMany({
+      where,
+      orderBy: attendanceOrder,
+      select: attendanceSelect,
+    });
+    return rows.map(toRecord);
+  }
+
+  async function findOne(where: { id: string } | VolunteerShift) {
+    const row = await db.attendance.findUnique({ where, select: attendanceSelect });
+    return row ? toRecord(row) : null;
+  }
+
+  return {
+    async listByVolunteer(volunteerId) {
+      return list({ volunteerId });
+    },
+    async listByShifts(shiftIds) {
+      return shiftIds.length === 0 ? [] : list({ shiftId: { in: [...shiftIds] } });
+    },
+    async get(id) {
+      return findOne({ id });
+    },
+    // Same lock order as sign-up and withdraw (User, then Shift), so a check-in and a withdraw of the
+    // same volunteer on the same shift run one after the other and can't deadlock.
+    async checkIn(shiftId, volunteerId, now) {
+      return db.$transaction(async (tx) => {
+        if (!(await lockVolunteerAndShift(tx, volunteerId, shiftId))) {
+          return { allowed: false, reason: "unknown-shift" } as const;
+        }
+        const row = await tx.shift.findUnique({ where: { id: shiftId }, include: shiftInclude });
+        if (!row) return { allowed: false, reason: "unknown-shift" } as const;
+        const shift = toShift(row);
+        if (!shift.assignedVolunteerIds.includes(volunteerId)) {
+          return { allowed: false, reason: "not-assigned" } as const;
+        }
+        const existing = await tx.attendance.findUnique({
+          where: { volunteerId_shiftId: { volunteerId, shiftId } },
+          select: attendanceSelect,
+        });
+        const attendance = existing ? toRecord(existing) : null;
+        const check = canCheckIn({ volunteerId, shift, attendance }, { id: volunteerId }, now);
+        if (check.allowed) {
+          await tx.attendance.create({ data: { volunteerId, shiftId, checkIn: new Date(now) } });
+        }
+        return check;
+      });
+    },
+    async checkOut(shiftId, volunteerId, now) {
+      const record = await findOne({ volunteerId_shiftId: { volunteerId, shiftId } });
+      const check = canCheckOut(record, { id: volunteerId }, now);
+      if (!check.allowed || !record) return check;
+      const { count } = await db.attendance.updateMany({
+        where: { id: record.id, checkOut: null, volunteerId },
+        data: { checkOut: new Date(now) },
+      });
+      return count === 1 ? check : { allowed: false, reason: "already-checked-out" };
+    },
+    async confirm(id, confirmedById, now) {
+      const record = await findOne({ id });
+      if (!record) return { allowed: false, reason: "unknown-record" };
+      const check = canConfirm(record);
+      if (!check.allowed) return check;
+      const { count } = await db.attendance.updateMany({
+        where: { id, confirmedById: null, checkOut: { not: null } },
+        data: { confirmedById, confirmedAt: new Date(now) },
+      });
+      return count === 1 ? check : { allowed: false, reason: "already-confirmed" };
+    },
+  };
 }
