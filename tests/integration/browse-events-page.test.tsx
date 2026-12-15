@@ -53,6 +53,8 @@ const fixtures = vi.hoisted(() => {
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: vi.fn() }));
 // The site nav's sign-out button imports Auth.js, which can't load under Vitest.
 vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
+// The nav's notification bell reads the path.
+vi.mock("next/navigation", () => ({ usePathname: () => "/events" }));
 vi.mock("@/lib/repositories", async () => {
   const { createInMemoryEventRepository } =
     await import("@/lib/repositories/in-memory-event-repository");

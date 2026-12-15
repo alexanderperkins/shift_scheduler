@@ -75,6 +75,7 @@ async function main(): Promise<void> {
     });
   }
 
+  // Both demo-org events are published (#21), as in seed-events.ts.
   for (const event of events) {
     await prisma.event.upsert({
       where: { id: event.id },
@@ -106,11 +107,13 @@ async function main(): Promise<void> {
       create: { userId, orgId: DRAFT_DEMO_ORG.id, role },
     });
   }
-  for (const { id, orgId, name, category, address, description } of draftDemoEvents) {
+  // Park Cleanup stays a DRAFT (seed-draft-demo.ts), so Browse events (#21) has one hidden event.
+  // `update: {}` keeps an existing row's status, so a database seeded earlier keeps it PUBLISHED.
+  for (const { id, orgId, name, category, address, description, status } of draftDemoEvents) {
     await prisma.event.upsert({
       where: { id },
       update: {},
-      create: { id, orgId, name, category, address, description, status: "PUBLISHED" },
+      create: { id, orgId, name, category, address, description, status: status ?? "DRAFT" },
     });
   }
 
