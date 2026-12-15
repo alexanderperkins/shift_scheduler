@@ -68,7 +68,7 @@ function rowFrom(run: NewDraftRun, id = "run-1"): DraftRunRow {
   };
 }
 
-function fakeSource(found: DraftRunRow | null) {
+function fakeSource(found: DraftRunRow | null, markedCount = 1) {
   const calls: { method: string; args: unknown }[] = [];
   const source: DraftRunRowSource = {
     draftRun: {
@@ -83,6 +83,10 @@ function fakeSource(found: DraftRunRow | null) {
       async update(args) {
         calls.push({ method: "update", args });
         return {};
+      },
+      async updateMany(args) {
+        calls.push({ method: "updateMany", args });
+        return { count: markedCount };
       },
     },
   };
@@ -142,15 +146,30 @@ describe("Prisma DraftRunRepository", () => {
     const repo = createPrismaDraftRunRepository(source);
 
     await repo.saveAccepted("run-1", [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }]);
-    await repo.markPublished("run-1", "2026-12-14T12:00:00.000Z");
+    const marked = await repo.markPublished("run-1", "2026-12-14T12:00:00.000Z");
 
+    expect(marked).toBe(true);
     expect(calls.map((c) => c.args)).toEqual([
       {
         where: { id: "run-1" },
         data: { accepted: [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }] },
       },
-      { where: { id: "run-1" }, data: { publishedAt: new Date("2026-12-14T12:00:00.000Z") } },
+      {
+        where: { id: "run-1", publishedAt: null },
+        data: { publishedAt: new Date("2026-12-14T12:00:00.000Z") },
+      },
     ]);
+  });
+
+  it("reports a run that was already published", async () => {
+    const { source } = fakeSource(null, 0);
+
+    expect(
+      await createPrismaDraftRunRepository(source).markPublished(
+        "run-1",
+        "2026-12-14T12:00:00.000Z",
+      ),
+    ).toBe(false);
   });
 
   it("reads the publish time back", async () => {

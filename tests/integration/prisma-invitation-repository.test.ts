@@ -41,6 +41,7 @@ type Db = {
   invitations: InvitationRow[];
   notifications: NotificationRow[];
   published: string[];
+  draftRuns: { id: string; publishedAt: Date | null }[];
   locks: string[];
 };
 
@@ -51,6 +52,7 @@ function fakeSource(start: Partial<Db> = {}): { source: InvitationRowSource; db:
     invitations: [],
     notifications: [],
     published: [],
+    draftRuns: [],
     locks: [],
     ...start,
   };
@@ -121,6 +123,15 @@ function fakeSource(start: Partial<Db> = {}): { source: InvitationRowSource; db:
         return {};
       },
     },
+    draftRun: {
+      async updateMany(args) {
+        const run = db.draftRuns.find(
+          (r) => r.id === args.where.id && r.publishedAt === args.where.publishedAt,
+        );
+        if (run) run.publishedAt = args.data.publishedAt;
+        return { count: run ? 1 : 0 };
+      },
+    },
   };
   const source: InvitationRowSource = {
     $transaction: (fn) => fn(tx),
@@ -175,7 +186,7 @@ function sendRequest(proposed: { shiftId: string; volunteerId: string }[], publi
     now: BEFORE.toISOString(),
     availability: allDay,
     volunteerIds: ["vol-a", "vol-b"],
-    publish,
+    publish: publish ? { draftRunId: "run-1" } : null,
   };
 }
 
@@ -183,6 +194,7 @@ describe("Prisma InvitationRepository", () => {
   it("locks the volunteers, then the event's shifts, and creates only invitations that pass", async () => {
     const { source, db } = fakeSource({
       shifts: [shiftRow("s1", "09:00", "11:00"), shiftRow("s2", "10:00", "12:00")],
+      draftRuns: [{ id: "run-1", publishedAt: null }],
     });
 
     const result = await createPrismaInvitationRepository(source).send(
@@ -203,6 +215,25 @@ describe("Prisma InvitationRepository", () => {
     ]);
     expect(result.rejected.map((r) => r.rejection)).toEqual(["overlap"]);
     expect(db.published).toEqual(["evt-1"]);
+    expect(db.draftRuns).toEqual([{ id: "run-1", publishedAt: BEFORE }]);
+    expect(result.alreadyPublished).toBe(false);
+  });
+
+  it("sends nothing and leaves the event alone when the draft run was already published", async () => {
+    const earlier = new Date("2026-11-30T00:00:00.000Z");
+    const { source, db } = fakeSource({
+      shifts: [shiftRow("s1", "09:00", "11:00")],
+      draftRuns: [{ id: "run-1", publishedAt: earlier }],
+    });
+
+    const result = await createPrismaInvitationRepository(source).send(
+      sendRequest([{ shiftId: "s1", volunteerId: "vol-a" }], true),
+    );
+
+    expect(result).toEqual({ sent: [], rejected: [], alreadyPublished: true });
+    expect(db.invitations).toEqual([]);
+    expect(db.published).toEqual([]);
+    expect(db.draftRuns).toEqual([{ id: "run-1", publishedAt: earlier }]);
   });
 
   it("does not publish unless asked", async () => {

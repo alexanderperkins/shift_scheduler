@@ -37,14 +37,35 @@ const ALL_DAY: AvailabilityWindow[] = ["vol-a", "vol-b", "vol-c"].map((volunteer
   end: at("23:59"),
 }));
 
+async function saveRun(drafts: ReturnType<typeof createInMemoryDraftRunRepository>) {
+  await saveRunFor(drafts, EVENT.id);
+}
+
+async function saveRunFor(
+  drafts: ReturnType<typeof createInMemoryDraftRunRepository>,
+  eventId: string,
+) {
+  await drafts.create({
+    eventId,
+    createdById: "user-organizer",
+    model: "rule-based",
+    inputTokens: 0,
+    outputTokens: 0,
+    accepted: [],
+    rejected: [],
+    createdAt: BEFORE,
+  });
+}
+
 function setup(
   shifts: Shift[] = [makeShift("s1", "09:00", "11:00"), makeShift("s2", "10:00", "12:00")],
 ) {
   const shiftRepo = createInMemoryShiftRepository(shifts);
   const eventRepo = createInMemoryEventRepository([EVENT]);
   let n = 0;
+  const drafts = createInMemoryDraftRunRepository({ newId: () => "run-1" });
   const repo = createInMemoryInvitationRepository(
-    { shifts: shiftRepo, events: eventRepo },
+    { shifts: shiftRepo, events: eventRepo, drafts },
     { newId: () => `id-${++n}` },
   );
   const send = (proposed: { shiftId: string; volunteerId: string }[], publish = false) =>
@@ -55,9 +76,9 @@ function setup(
       now: BEFORE,
       availability: ALL_DAY,
       volunteerIds: ["vol-a", "vol-b", "vol-c"],
-      publish,
+      publish: publish ? { draftRunId: "run-1" } : null,
     });
-  return { repo, shiftRepo, eventRepo, send };
+  return { repo, shiftRepo, eventRepo, drafts, send };
 }
 
 describe("in-memory InvitationRepository", () => {
@@ -95,12 +116,35 @@ describe("in-memory InvitationRepository", () => {
   });
 
   it("publishes the event only when asked", async () => {
-    const { eventRepo, send } = setup();
+    const { eventRepo, drafts, send } = setup();
+    await saveRun(drafts);
     await send([{ shiftId: "s1", volunteerId: "vol-a" }]);
     expect((await eventRepo.get(EVENT.id))?.status ?? "DRAFT").toBe("DRAFT");
 
     await send([{ shiftId: "s1", volunteerId: "vol-b" }], true);
     expect((await eventRepo.get(EVENT.id))?.status).toBe("PUBLISHED");
+  });
+
+  it("marks the draft run published in the same step as the invitations", async () => {
+    const { repo, drafts, send } = setup();
+    await saveRun(drafts);
+
+    const result = await send([{ shiftId: "s1", volunteerId: "vol-a" }], true);
+
+    expect(result.alreadyPublished).toBe(false);
+    expect((await drafts.latestForEvent(EVENT.id))?.publishedAt).toBe(BEFORE);
+    expect(await repo.listPending()).toHaveLength(1);
+  });
+
+  it("sends nothing when the draft run was already published", async () => {
+    const { repo, drafts, send } = setup();
+    await saveRun(drafts);
+    await send([{ shiftId: "s1", volunteerId: "vol-a" }], true);
+
+    const again = await send([{ shiftId: "s1", volunteerId: "vol-b" }], true);
+
+    expect(again).toEqual({ sent: [], rejected: [], alreadyPublished: true });
+    expect((await repo.listPending()).map((i) => i.volunteerId)).toEqual(["vol-a"]);
   });
 
   it("accepting puts the volunteer on the shift and records the answer", async () => {
@@ -203,11 +247,21 @@ describe("draft edits and publish markers", () => {
     });
 
     await repo.saveAccepted("run-1", [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }]);
-    await repo.markPublished("run-1", at("08:00"));
+    expect(await repo.markPublished("run-1", at("08:00"))).toBe(true);
 
     expect(await repo.latestForEvent("evt-1")).toMatchObject({
       accepted: [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }],
       publishedAt: at("08:00"),
     });
+  });
+
+  it("marks a run published only once, keeping the first time", async () => {
+    const repo = createInMemoryDraftRunRepository({ newId: () => "run-1" });
+    await saveRunFor(repo, "evt-1");
+    await repo.markPublished("run-1", at("08:00"));
+
+    expect(await repo.markPublished("run-1", at("09:00"))).toBe(false);
+    expect(await repo.markPublished("no-such-run", at("09:00"))).toBe(false);
+    expect((await repo.latestForEvent("evt-1"))?.publishedAt).toBe(at("08:00"));
   });
 });

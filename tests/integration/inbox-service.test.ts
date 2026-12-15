@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/lib/domain/permissions";
 import type { Shift } from "@/lib/domain/shift";
+import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryInvitationRepository } from "@/lib/repositories/in-memory-invitation-repository";
 import { createInMemoryOrgRepository } from "@/lib/repositories/in-memory-org-repository";
@@ -40,7 +41,7 @@ async function makeDeps(user: CurrentUser | null) {
   ]);
   let n = 0;
   const invitations = createInMemoryInvitationRepository(
-    { shifts, events },
+    { shifts, events, drafts: createInMemoryDraftRunRepository() },
     { newId: () => `id-${++n}` },
   );
   await invitations.send({
@@ -50,7 +51,7 @@ async function makeDeps(user: CurrentUser | null) {
     now: NOW.toISOString(),
     availability: [{ volunteerId: "vol-ana", start: at("00:00"), end: at("23:59") }],
     volunteerIds: ["vol-ana"],
-    publish: true,
+    publish: null,
   });
   await invitations.removeVolunteer("sorting", "vol-ana", "user-organizer", NOW.toISOString());
   const deps: InboxDeps = {

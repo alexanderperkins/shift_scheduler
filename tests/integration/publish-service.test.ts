@@ -58,6 +58,7 @@ async function makeDeps(user: CurrentUser | null, withDraft = true) {
   const orgs = createInMemoryOrgRepository([DEMO_ORG], seedUserRecords, []);
   const events = createInMemoryEventRepository(seedEvents);
   const shifts = createInMemoryShiftRepository(SHIFTS);
+  const drafts = createInMemoryDraftRunRepository({ newId: () => "run-1" });
   let n = 0;
   const deps: PublishDeps = {
     user,
@@ -65,9 +66,9 @@ async function makeDeps(user: CurrentUser | null, withDraft = true) {
     shifts,
     users: withInMemoryMemberships(createInMemoryUserRepository(seedUserRecords), orgs),
     availability: createInMemoryAvailabilityRepository(AVAILABILITY),
-    drafts: createInMemoryDraftRunRepository({ newId: () => "run-1" }),
+    drafts,
     invitations: createInMemoryInvitationRepository(
-      { shifts, events },
+      { shifts, events, drafts },
       { newId: () => `inv-${++n}` },
     ),
     now: () => NOW,
@@ -185,6 +186,18 @@ describe("publishDraft", () => {
     await publishDraft(deps, "food-drive");
 
     expect(await publishDraft(deps, "food-drive")).toEqual({ status: "already-published" });
+  });
+
+  it("sends the invitations once when two publishes race", async () => {
+    const deps = await makeDeps(organizer());
+
+    const results = await Promise.all([
+      publishDraft(deps, "food-drive"),
+      publishDraft(deps, "food-drive"),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["already-published", "published"]);
+    expect(await deps.invitations.listPending()).toHaveLength(2);
   });
 
   it("reports an event without a draft", async () => {
