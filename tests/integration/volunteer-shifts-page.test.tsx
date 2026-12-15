@@ -20,6 +20,39 @@ function rowHtml(html: string, id: string): string {
   return match[0];
 }
 
+/** The "My shifts" section's markup. Its rows carry data-my-shift-id, so rowHtml never matches them. */
+function myShiftsHtml(html: string): string {
+  const match = html.match(/<section[^>]*data-section="my-shifts"[^>]*>[\s\S]*?<\/section>/);
+  if (!match) throw new Error("no My shifts section");
+  return match[0];
+}
+
+/** The shift ids listed in the "My shifts" section, in page order. */
+function myShiftIds(html: string): string[] {
+  return [...myShiftsHtml(html).matchAll(/data-my-shift-id="([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** The markup of one "My shifts" row. */
+function myRowHtml(html: string, id: string): string {
+  const match = myShiftsHtml(html).match(
+    new RegExp(`<tr[^>]*data-my-shift-id="${id}"[^>]*>[\\s\\S]*?</tr>`),
+  );
+  if (!match) throw new Error(`no My shifts row for ${id}`);
+  return match[0];
+}
+
+/** The collapsed Ended shifts section, from its <details> tag on. */
+function endedHtml(html: string): string {
+  const start = html.indexOf("<details");
+  if (start === -1) throw new Error("no Ended shifts section");
+  return html.slice(start);
+}
+
+const SPRING_FAIR_ADDRESS = "Centennial Common, 360 Huntington Ave, Boston, MA";
+const FOOD_DRIVE_ADDRESS = "Curry Student Center, 346 Huntington Ave, Boston, MA";
+/** After every seed shift has ended (the last ones end at 19:00 UTC on Apr 18, 2027). */
+const AFTER_ALL_SEED_SHIFTS = "2027-04-19T00:00:00.000Z";
+
 /** True when the row has a ${label} button, and it has the disabled attribute (not just a disabled: class). */
 function isDisabled(row: string, label: string): boolean {
   const tag = row.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
@@ -130,6 +163,118 @@ describe("volunteer shifts page", () => {
     for (const other of ["vol-ben", "vol-cho", "vol-dev", "vol-eli"]) {
       expect(html).not.toContain(other);
     }
+  });
+
+  describe("My shifts section", () => {
+    it("comes first and lists only my upcoming shifts, soonest first, with event name, time and address", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-ben"));
+
+      const html = await render();
+
+      expect(html.indexOf('data-section="my-shifts"')).toBeGreaterThan(-1);
+      expect(html.indexOf('data-section="my-shifts"')).toBeLessThan(html.indexOf("data-shift-id="));
+      expect(myShiftIds(html)).toEqual(["shift-tickets", "shift-info-booth", "shift-sorting"]);
+
+      const tickets = myRowHtml(html, "shift-tickets");
+      expect(tickets).toContain("Spring Fair");
+      expect(tickets).toContain("3:00 PM – 6:00 PM");
+      expect(tickets).toContain(SPRING_FAIR_ADDRESS);
+
+      const sorting = myRowHtml(html, "shift-sorting");
+      expect(sorting).toContain("Food Drive");
+      expect(sorting).toContain("2:00 PM – 5:00 PM");
+      expect(sorting).toContain(FOOD_DRIVE_ADDRESS);
+    });
+
+    it("keeps a shift in progress and drops one that has ended", async () => {
+      // 16:30 UTC on Apr 17, 2027: vol-ana's setup (13:00–15:00) has ended, tickets (15:00–18:00) has not.
+      vi.setSystemTime(new Date("2027-04-17T16:30:00.000Z"));
+
+      const html = await render();
+
+      expect(myShiftIds(html)).toEqual(["shift-tickets"]);
+    });
+
+    it("shows a cancelled shift of mine with a Cancelled badge", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-eli"));
+
+      const html = await render();
+
+      expect(myShiftIds(html)).toEqual(["shift-sorting", "shift-delivery"]);
+      expect(myRowHtml(html, "shift-delivery")).toContain("Cancelled");
+      expect(myRowHtml(html, "shift-sorting")).not.toContain("Cancelled");
+    });
+
+    it("says so when I have no upcoming shifts", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-nobody"));
+
+      const html = await render();
+
+      expect(myShiftIds(html)).toEqual([]);
+      expect(myShiftsHtml(html)).toContain("You have no upcoming shifts");
+    });
+  });
+
+  describe("Ended shifts", () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date(AFTER_ALL_SEED_SHIFTS));
+    });
+
+    it("shows each ended shift's address and my hours status from my attendance", async () => {
+      const ended = endedHtml(await render());
+
+      const setup = rowHtml(ended, "shift-setup");
+      expect(setup).toContain(SPRING_FAIR_ADDRESS);
+      expect(setup).toContain("Confirmed");
+
+      const tickets = rowHtml(ended, "shift-tickets");
+      expect(tickets).toContain(SPRING_FAIR_ADDRESS);
+      expect(tickets).toContain("Pending");
+    });
+
+    it("shows Not checked in when I have no attendance record for an ended shift", async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-ben"));
+
+      const ended = endedHtml(await render());
+
+      expect(rowHtml(ended, "shift-tickets")).toContain("Confirmed");
+      expect(rowHtml(ended, "shift-info-booth")).toContain("Not checked in");
+      const sorting = rowHtml(ended, "shift-sorting");
+      expect(sorting).toContain("Not checked in");
+      expect(sorting).toContain(FOOD_DRIVE_ADDRESS);
+    });
+  });
+
+  describe("another volunteer's data", () => {
+    // vol-ana is on shift-setup and shift-tickets only.
+    const anasShifts = ["shift-setup", "shift-tickets"];
+
+    function expectNoOtherVolunteer(html: string) {
+      for (const other of ["vol-ben", "vol-cho", "vol-dev", "vol-eli"]) {
+        expect(html).not.toContain(other);
+      }
+      expect(html).not.toContain("att-");
+      expect(html).not.toMatch(/\b(Ben|Cho|Dev|Eli)\b/);
+    }
+
+    it("never appears in My shifts: their shifts, ids or names", async () => {
+      const html = await render();
+
+      expect(myShiftIds(html)).toEqual(anasShifts);
+      expectNoOtherVolunteer(html);
+    });
+
+    it("never appears in Ended shifts: their shifts, attendance or names", async () => {
+      vi.setSystemTime(new Date(AFTER_ALL_SEED_SHIFTS));
+
+      const html = await render();
+
+      const endedIds = [...endedHtml(html).matchAll(/data-shift-id="([^"]+)"/g)].map((m) => m[1]);
+      expect(endedIds).toEqual(anasShifts);
+      // vol-ben's confirmed record on shift-tickets must not confirm vol-ana's.
+      expect(rowHtml(endedHtml(html), "shift-tickets")).not.toContain("Confirmed");
+      expectNoOtherVolunteer(html);
+    });
   });
 
   it.each([
