@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AttendanceRecord } from "@/lib/domain/attendance";
 import { hoursStatus } from "@/lib/domain/hours-status";
-import { getAttendanceRepository } from "@/lib/repositories";
+import { getAttendanceRepository, getShiftRepository } from "@/lib/repositories";
 import { createInMemoryAttendanceRepository } from "@/lib/repositories/in-memory-attendance-repository";
 import { seedAttendance } from "@/lib/repositories/seed-attendance";
 import { seedShifts } from "@/lib/repositories/seed-shifts";
@@ -89,10 +89,32 @@ describe("getAttendanceRepository", () => {
     );
   });
 
-  it("returns no records with a database, since there is no attendance table until #18", async () => {
-    vi.stubEnv("DATABASE_URL", "postgresql://unused.invalid/db");
-    delete cache.attendanceRepository;
+  it("checks in on the app's shift repository, and then that volunteer can't withdraw", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    const caches = globalThis as Record<string, unknown>;
+    for (const key of ["attendanceRepository", "inMemoryAttendanceRepository", "shiftRepository"]) {
+      delete caches[key];
+    }
+    const shifts = getShiftRepository();
+    const shift = await shifts.create("spring-fair", {
+      start: "2026-12-05T13:00:00.000Z",
+      end: "2026-12-05T15:00:00.000Z",
+      minStaff: 1,
+      maxStaff: 2,
+    });
+    expect(await shifts.signUp(shift.id, "vol-eli", "2026-12-05T12:00:00.000Z")).toEqual({
+      allowed: true,
+    });
 
-    expect(await getAttendanceRepository().listByVolunteer("vol-ana")).toEqual([]);
+    expect(
+      await getAttendanceRepository().checkIn(shift.id, "vol-eli", "2026-12-05T12:50:00.000Z"),
+    ).toEqual({ allowed: true });
+    expect(await shifts.withdraw(shift.id, "vol-eli", "2026-12-05T12:55:00.000Z")).toEqual({
+      allowed: false,
+      reason: "checked-in",
+    });
+    for (const key of ["attendanceRepository", "inMemoryAttendanceRepository", "shiftRepository"]) {
+      delete caches[key];
+    }
   });
 });
