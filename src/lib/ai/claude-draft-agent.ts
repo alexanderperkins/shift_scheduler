@@ -7,6 +7,7 @@ import {
 } from "@/lib/ai/draft-agent";
 import { byStartThenId } from "@/lib/domain/conflicts";
 import type { ProposedAssignment } from "@/lib/domain/draft";
+import { openShifts } from "@/lib/domain/open-shifts";
 
 export const DRAFT_MODEL = "claude-opus-5-5";
 
@@ -137,24 +138,21 @@ function parseSubmission(toolInput: unknown): ProposedAssignment[] | string {
 }
 
 function runReadTool(input: DraftAgentInput, name: string, toolInput: unknown): ToolOutcome {
-  const now = Date.parse(input.now);
   const eventShifts = input.shifts
     .filter((s) => s.eventId === input.eventId && !s.cancelled)
     .sort(byStartThenId);
   switch (name) {
     case "list_open_shifts":
       return ok(
-        eventShifts
-          .filter((s) => Date.parse(s.start) > now && s.assignedVolunteerIds.length < s.maxStaff)
-          .map((s) => ({
-            shiftId: s.id,
-            start: s.start,
-            end: s.end,
-            minStaff: s.minStaff,
-            maxStaff: s.maxStaff,
-            assignedCount: s.assignedVolunteerIds.length,
-            openSpots: s.maxStaff - s.assignedVolunteerIds.length,
-          })),
+        openShifts(input.shifts, input.eventId, input.now).map((s) => ({
+          shiftId: s.id,
+          start: s.start,
+          end: s.end,
+          minStaff: s.minStaff,
+          maxStaff: s.maxStaff,
+          assignedCount: s.assignedVolunteerIds.length,
+          openSpots: s.maxStaff - s.assignedVolunteerIds.length,
+        })),
       );
     case "list_volunteers":
       return ok(

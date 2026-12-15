@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateDraft } from "@/lib/domain/draft";
 import { planRuleBasedDraft } from "@/lib/domain/rule-based-draft";
 import {
+  draftDemoAt,
   draftDemoAvailability,
   draftDemoMemberships,
   draftDemoShifts,
@@ -54,5 +55,47 @@ describe("Draft Test Club demo data", () => {
       expect(validateDraft({ ...input, proposed }).rejected).toEqual([]);
       expect(proposed.some((p) => p.volunteerId === "vol-lee")).toBe(false);
     }
+  });
+});
+
+describe("draftDemoAt: keeping the demo in the future", () => {
+  it("leaves the data as written while market day is more than a day away", () => {
+    expect(draftDemoAt("2027-01-15T13:59:00.000Z")).toEqual({
+      shifts: draftDemoShifts,
+      availability: draftDemoAvailability,
+    });
+  });
+
+  it("moves every shift and window forward by whole weeks once market day is a day away or past", () => {
+    const { shifts, availability } = draftDemoAt("2027-01-20T00:00:00.000Z");
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const moved = (iso: string) => new Date(Date.parse(iso) + week).toISOString();
+
+    expect(shifts).toEqual(
+      draftDemoShifts.map((s) => ({ ...s, start: moved(s.start), end: moved(s.end) })),
+    );
+    expect(availability).toEqual(
+      draftDemoAvailability.map((w) => ({ ...w, start: moved(w.start), end: moved(w.end) })),
+    );
+  });
+
+  it("moves far enough that every shift is still in the future, months later", () => {
+    const now = "2027-09-03T08:00:00.000Z";
+    const { shifts } = draftDemoAt(now);
+
+    expect(shifts.every((s) => Date.parse(s.start) > Date.parse(now) + 24 * 60 * 60 * 1000)).toBe(
+      true,
+    );
+    expect(new Date(shifts[0]!.start).getUTCDay()).toBe(
+      new Date(draftDemoShifts[0]!.start).getUTCDay(),
+    );
+  });
+
+  it("gives the rule-based drafter the same picks after moving", () => {
+    const now = "2027-03-01T00:00:00.000Z";
+    const { shifts, availability } = draftDemoAt(now);
+    const input = { eventId: "winter-market", shifts, availability, volunteerIds, now };
+
+    expect(pairs(planRuleBasedDraft(input))).toEqual(pairs(draft("winter-market").proposed));
   });
 });

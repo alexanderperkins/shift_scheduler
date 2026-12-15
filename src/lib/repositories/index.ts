@@ -22,12 +22,7 @@ import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
-import {
-  DRAFT_DEMO_ORG,
-  draftDemoAvailability,
-  draftDemoEvents,
-  draftDemoShifts,
-} from "@/lib/repositories/seed-draft-demo";
+import { DRAFT_DEMO_ORG, draftDemoAt, draftDemoEvents } from "@/lib/repositories/seed-draft-demo";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
 import { seedInvites } from "@/lib/repositories/seed-invites";
@@ -63,7 +58,10 @@ const cache = globalThis as unknown as {
 export function getShiftRepository(): ShiftRepository {
   cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
-    : createInMemoryShiftRepository([...seedShifts, ...draftDemoShifts]);
+    : createInMemoryShiftRepository([
+        ...seedShifts,
+        ...draftDemoAt(new Date().toISOString()).shifts,
+      ]);
   return cache.shiftRepository;
 }
 
@@ -105,7 +103,10 @@ export function getEventRepository(): EventRepository {
 export function getAvailabilityRepository(): AvailabilityRepository {
   cache.availabilityRepository ??= process.env.DATABASE_URL
     ? createPrismaAvailabilityRepository(getPrismaClient())
-    : createInMemoryAvailabilityRepository([...seedAvailability, ...draftDemoAvailability]);
+    : createInMemoryAvailabilityRepository([
+        ...seedAvailability,
+        ...draftDemoAt(new Date().toISOString()).availability,
+      ]);
   return cache.availabilityRepository;
 }
 

@@ -20,6 +20,23 @@ export type DraftRejectionReason =
   /** Set by planInvitations (#17): their invitation to this shift is still open. */
   | "already-invited";
 
+const REJECTION_REASONS: Record<DraftRejectionReason, true> = {
+  "unknown-shift": true,
+  "shift-cancelled": true,
+  "shift-started": true,
+  "already-assigned": true,
+  "shift-full": true,
+  overlap: true,
+  "not-volunteer": true,
+  "not-available": true,
+  "already-invited": true,
+};
+
+/** True for a reason validateDraft or planInvitations can give; checks rejections read back from storage. */
+export function isDraftRejectionReason(value: string): value is DraftRejectionReason {
+  return Object.hasOwn(REJECTION_REASONS, value);
+}
+
 export type RejectedAssignment = ProposedAssignment & {
   readonly rejection: DraftRejectionReason;
   /** Set when `rejection` is "overlap": the volunteer's shifts it overlaps, by start then id. */

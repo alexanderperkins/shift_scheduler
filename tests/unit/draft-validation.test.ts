@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AvailabilityWindow } from "@/lib/domain/availability";
 import {
+  isDraftRejectionReason,
   validateDraft,
   type DraftValidationInput,
   type ProposedAssignment,
@@ -132,6 +133,30 @@ describe("validateDraft: overlapping assignments", () => {
       accepted: [first],
       rejected: [{ ...second, rejection: "overlap", conflictingShiftIds: ["setup"] }],
     });
+  });
+
+  it("rejects an assignment that overlaps a shift the volunteer already has by one minute", () => {
+    const shifts = [
+      makeShift("tickets", "10:00", "12:00"),
+      makeShift("cleanup", "11:59", "13:00", ["vol-a"]),
+    ];
+    const proposal = propose("tickets", "vol-a");
+
+    expect(run({ shifts, proposed: [proposal] }).rejected).toEqual([
+      { ...proposal, rejection: "overlap", conflictingShiftIds: ["cleanup"] },
+    ]);
+  });
+
+  it("rejects an assignment to a shift that lies fully inside one the volunteer already has", () => {
+    const shifts = [
+      makeShift("briefing", "10:30", "11:00"),
+      makeShift("all-day", "09:00", "17:00", ["vol-a"]),
+    ];
+    const proposal = propose("briefing", "vol-a");
+
+    expect(run({ shifts, proposed: [proposal] }).rejected).toEqual([
+      { ...proposal, rejection: "overlap", conflictingShiftIds: ["all-day"] },
+    ]);
   });
 
   it("ignores overlaps with cancelled shifts", () => {
@@ -282,5 +307,28 @@ describe("validateDraft: org membership", () => {
     expect(run({ shifts, availability, proposed: [proposal] }).rejected).toEqual([
       { ...proposal, rejection: "not-volunteer" },
     ]);
+  });
+});
+
+describe("isDraftRejectionReason", () => {
+  it("accepts every reason a draft check can give", () => {
+    for (const reason of [
+      "unknown-shift",
+      "shift-cancelled",
+      "shift-started",
+      "already-assigned",
+      "shift-full",
+      "overlap",
+      "not-volunteer",
+      "not-available",
+      "already-invited",
+    ]) {
+      expect(isDraftRejectionReason(reason)).toBe(true);
+    }
+  });
+
+  it("rejects anything else", () => {
+    expect(isDraftRejectionReason("made-up")).toBe(false);
+    expect(isDraftRejectionReason("")).toBe(false);
   });
 });
