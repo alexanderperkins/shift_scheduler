@@ -30,10 +30,40 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-export function checkInDemoAt(_now: string): {
+function demoShift(id: string, start: number): Shift {
+  return {
+    id,
+    eventId: CHECK_IN_DEMO_EVENT.id,
+    start: iso(start),
+    end: iso(start + 3 * HOUR_MS),
+    minStaff: 1,
+    maxStaff: 4,
+    cancelled: false,
+    assignedVolunteerIds: ["vol-ana"],
+  };
+}
+
+export function checkInDemoAt(now: string): {
   shifts: readonly Shift[];
   attendance: readonly AttendanceRecord[];
 } {
-  throw new Error("not implemented yet");
+  const halfHour = 30 * MINUTE_MS;
+  const start = Math.floor(Date.parse(now) / halfHour) * halfHour;
+  const earlierStart = start - 4 * HOUR_MS;
+  return {
+    shifts: [
+      demoShift("shift-check-in-earlier", earlierStart),
+      demoShift("shift-check-in-now", start),
+    ],
+    attendance: [
+      {
+        id: "att-check-in-earlier",
+        volunteerId: "vol-ana",
+        shiftId: "shift-check-in-earlier",
+        checkIn: iso(earlierStart - 5 * MINUTE_MS),
+        checkOut: iso(earlierStart + 3 * HOUR_MS + 2 * MINUTE_MS),
+        confirmed: false,
+      },
+    ],
+  };
 }
-
