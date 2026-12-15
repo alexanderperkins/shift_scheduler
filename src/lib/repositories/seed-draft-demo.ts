@@ -14,7 +14,8 @@ import type { Shift } from "@/lib/domain/shift";
  * - Availability differs per volunteer: full day, partial (doesn't cover a whole shift), two touching
  *   windows, only one of the two days, or none at all (Lee).
  *
- * Times are UTC (14:00Z is 9 AM in Boston). Ids are fixed so re-seeding updates the same rows.
+ * Times are UTC (14:00Z is 9 AM in Boston). Ids are fixed so re-seeding updates the same rows. Use
+ * draftDemoAt(now), not the raw lists, to load the data: it moves the dates forward once they pass.
  */
 export const DRAFT_DEMO_ORG = {
   id: "org-draft-test",
@@ -118,3 +119,36 @@ export const draftDemoAvailability: readonly Availability[] = [
   window("kim-market-2", "vol-kim", jan16("18:00"), jan16("20:00")),
   // Lee: no availability at all, so never a valid pick.
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+
+function later(iso: string, ms: number): string {
+  return ms === 0 ? iso : new Date(Date.parse(iso) + ms).toISOString();
+}
+
+/**
+ * The demo shifts and availability as of `now`. The data above is dated January 2027; once market
+ * day is less than a day away, everything moves forward by whole weeks (same weekday and times,
+ * same overlaps) so the demo keeps working. Seeding and the in-memory repositories call this.
+ */
+export function draftDemoAt(now: string): {
+  shifts: readonly Shift[];
+  availability: readonly Availability[];
+} {
+  const firstStart = Math.min(...draftDemoShifts.map((s) => Date.parse(s.start)));
+  const shortBy = Date.parse(now) + DAY_MS - firstStart;
+  const offset = shortBy < 0 ? 0 : (Math.floor(shortBy / WEEK_MS) + 1) * WEEK_MS;
+  return {
+    shifts: draftDemoShifts.map((s) => ({
+      ...s,
+      start: later(s.start, offset),
+      end: later(s.end, offset),
+    })),
+    availability: draftDemoAvailability.map((w) => ({
+      ...w,
+      start: later(w.start, offset),
+      end: later(w.end, offset),
+    })),
+  };
+}

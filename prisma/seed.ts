@@ -9,10 +9,9 @@ import { PrismaClient, type EventCategory } from "../src/generated/prisma/client
 import { seedAvailability } from "../src/lib/repositories/seed-availability";
 import {
   DRAFT_DEMO_ORG,
-  draftDemoAvailability,
+  draftDemoAt,
   draftDemoEvents,
   draftDemoMemberships,
-  draftDemoShifts,
   draftDemoUsers,
 } from "../src/lib/repositories/seed-draft-demo";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
@@ -115,7 +114,9 @@ async function main(): Promise<void> {
     });
   }
 
-  for (const shift of [...seedShifts, ...draftDemoShifts]) {
+  // Re-seeding after the demo dates pass moves the Draft Test Club shifts forward (draftDemoAt).
+  const draftDemo = draftDemoAt(new Date().toISOString());
+  for (const shift of [...seedShifts, ...draftDemo.shifts]) {
     const data = {
       eventId: shift.eventId,
       start: new Date(shift.start),
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
     });
   }
 
-  for (const { id, volunteerId, start, end } of [...seedAvailability, ...draftDemoAvailability]) {
+  for (const { id, volunteerId, start, end } of [...seedAvailability, ...draftDemo.availability]) {
     const data = { userId: volunteerId, start: new Date(start), end: new Date(end) };
     await prisma.availability.upsert({ where: { id }, update: data, create: { id, ...data } });
   }
@@ -143,8 +144,8 @@ async function main(): Promise<void> {
   console.log(
     `Seeded 2 orgs, ${users.length + draftDemoUsers.length} users, ` +
       `${events.length + draftDemoEvents.length} events, ` +
-      `${seedShifts.length + draftDemoShifts.length} shifts, ` +
-      `${seedAvailability.length + draftDemoAvailability.length} availability windows.`,
+      `${seedShifts.length + draftDemo.shifts.length} shifts, ` +
+      `${seedAvailability.length + draftDemo.availability.length} availability windows.`,
   );
 }
 
