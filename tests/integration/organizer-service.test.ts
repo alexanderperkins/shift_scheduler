@@ -59,6 +59,31 @@ function setup(user: CurrentUser | null = userWithRole("ORGANIZER")): OrganizerD
   };
 }
 
+describe("events that carry a status (every Prisma event, and published seed events)", () => {
+  // Regression: a stored event's own `status` (DRAFT or PUBLISHED) was mistaken for a denial.
+  function setupWithStatus(status: "DRAFT" | "PUBLISHED"): OrganizerDeps {
+    let n = 0;
+    const newId = () => `new-${++n}`;
+    return {
+      user: userWithRole("ORGANIZER"),
+      events: createInMemoryEventRepository([{ ...ownEvent, status }], { newId }),
+      shifts: createInMemoryShiftRepository([ownShift], { newId }),
+    };
+  }
+
+  it.each(["DRAFT", "PUBLISHED"] as const)(
+    "lets the organizer edit a %s event and its shifts",
+    async (status) => {
+      const deps = setupWithStatus(status);
+
+      expect(await updateEvent(deps, "e1", validEvent)).toEqual({ status: "saved", id: "e1" });
+      expect(await createShift(deps, "e1", validShift)).toEqual({ status: "saved", id: "new-1" });
+      expect(await updateShift(deps, "s1", validShift)).toEqual({ status: "saved", id: "s1" });
+      expect(await setShiftCancelled(deps, "s1", true)).toEqual({ status: "saved", id: "s1" });
+    },
+  );
+});
+
 describe("createEvent", () => {
   it("creates an event in the organizer's org", async () => {
     const deps = setup();
