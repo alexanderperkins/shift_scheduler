@@ -115,3 +115,95 @@ describe("Prisma EventRepository", () => {
     expect(source.calls).toEqual([{ where: { id: "e1" }, data: { status: "PUBLISHED" } }]);
   });
 });
+
+describe("Prisma EventRepository.listPublished (#21)", () => {
+  const order = [{ name: "asc" }, { id: "asc" }];
+  const all = { orgIds: ["org-1", "org-2"], categories: [], name: "" } as const;
+
+  it("asks only for published events of the given orgs, so drafts stay hidden", async () => {
+    const published = makeRow("e1", { status: "PUBLISHED" });
+    const source = fakeSource([published]);
+
+    const events = await createPrismaEventRepository(source).listPublished(all);
+
+    expect(events).toEqual([published]);
+    expect(source.calls).toEqual([
+      {
+        where: { orgId: { in: ["org-1", "org-2"] }, status: "PUBLISHED" },
+        orderBy: order,
+        select: eventColumns,
+      },
+    ]);
+  });
+
+  it("filters by any of the chosen categories", async () => {
+    const source = fakeSource([]);
+
+    await createPrismaEventRepository(source).listPublished({
+      ...all,
+      categories: ["COMMUNITY", "SPORTS"],
+    });
+
+    expect(source.calls).toEqual([
+      {
+        where: {
+          orgId: { in: ["org-1", "org-2"] },
+          status: "PUBLISHED",
+          category: { in: ["COMMUNITY", "SPORTS"] },
+        },
+        orderBy: order,
+        select: eventColumns,
+      },
+    ]);
+  });
+
+  it("filters by name with a case-insensitive contains", async () => {
+    const source = fakeSource([]);
+
+    await createPrismaEventRepository(source).listPublished({ ...all, name: "Fair" });
+
+    expect(source.calls).toEqual([
+      {
+        where: {
+          orgId: { in: ["org-1", "org-2"] },
+          status: "PUBLISHED",
+          name: { contains: "Fair", mode: "insensitive" },
+        },
+        orderBy: order,
+        select: eventColumns,
+      },
+    ]);
+  });
+
+  it("applies the category and name filters together", async () => {
+    const source = fakeSource([]);
+
+    await createPrismaEventRepository(source).listPublished({
+      orgIds: ["org-1"],
+      categories: ["HEALTH"],
+      name: "drive",
+    });
+
+    expect(source.calls).toEqual([
+      {
+        where: {
+          orgId: { in: ["org-1"] },
+          status: "PUBLISHED",
+          category: { in: ["HEALTH"] },
+          name: { contains: "drive", mode: "insensitive" },
+        },
+        orderBy: order,
+        select: eventColumns,
+      },
+    ]);
+  });
+
+  it("returns nothing without querying when no orgs are given", async () => {
+    const source = fakeSource([makeRow("e1", { status: "PUBLISHED" })]);
+
+    expect(await createPrismaEventRepository(source).listPublished({ ...all, orgIds: [] })).toEqual(
+      [],
+    );
+    expect(source.calls).toEqual([]);
+  });
+});

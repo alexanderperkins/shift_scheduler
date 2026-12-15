@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { NotificationBell } from "@/app/_components/notification-bell";
 import { signOutAction } from "@/app/signin/actions";
-import { AVAILABILITY_PATH, HOME_PATH, VOLUNTEER_SHIFTS_PATH } from "@/lib/routes";
+import {
+  AVAILABILITY_PATH,
+  BROWSE_EVENTS_PATH,
+  HOME_PATH,
+  VOLUNTEER_SHIFTS_PATH,
+} from "@/lib/routes";
 
 type SiteNavProps = {
   userName: string;
@@ -48,6 +53,9 @@ export function SiteNav({ userName }: SiteNavProps) {
           </Link>
           <Link href={VOLUNTEER_SHIFTS_PATH} className={linkClass}>
             Volunteer shifts
+          </Link>
+          <Link href={BROWSE_EVENTS_PATH} className={linkClass}>
+            Browse events
           </Link>
           <Link href={AVAILABILITY_PATH} className={linkClass}>
             My availability

@@ -51,6 +51,7 @@ export const draftDemoEvents: readonly OrgEvent[] = [
     address: "Copley Square, Boston, MA",
     description:
       "Test data for the AI draft: some volunteers are already on, every shift is still short.",
+    status: "PUBLISHED",
   },
   {
     id: "park-cleanup",
@@ -59,6 +60,8 @@ export const draftDemoEvents: readonly OrgEvent[] = [
     category: "ENVIRONMENT",
     address: "Back Bay Fens, Boston, MA",
     description: "Test data for the AI draft: no one has signed up yet.",
+    // The one demo draft: hidden from Browse events (#21) until its schedule is published.
+    status: "DRAFT",
   },
 ];
 

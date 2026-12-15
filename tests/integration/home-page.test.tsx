@@ -216,6 +216,12 @@ describe("SiteNav", () => {
   it("links every signed-in user to their availability", () => {
     expect(renderToStaticMarkup(<SiteNav userName="New" />)).toMatch(linkTo(AVAILABILITY_PATH));
   });
+
+  it("links to Browse events (#21)", () => {
+    expect(renderToStaticMarkup(<SiteNav userName="Ana" />)).toMatch(
+      /<a[^>]*href="\/events"[^>]*>Browse events<\/a>/,
+    );
+  });
 });
 
 describe("home page volunteer link", () => {

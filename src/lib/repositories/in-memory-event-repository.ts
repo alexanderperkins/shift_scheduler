@@ -23,6 +23,19 @@ export function createInMemoryEventRepository(
         .map((event) => ({ ...event }))
         .sort(byNameThenId);
     },
+    async listPublished({ orgIds, categories, name }) {
+      const needle = name.toLowerCase();
+      return [...events.values()]
+        .filter(
+          (event) =>
+            event.status === "PUBLISHED" &&
+            orgIds.includes(event.orgId) &&
+            (categories.length === 0 || categories.includes(event.category)) &&
+            event.name.toLowerCase().includes(needle),
+        )
+        .map((event) => ({ ...event }))
+        .sort(byNameThenId);
+    },
     async get(id) {
       const event = events.get(id);
       return event ? { ...event } : null;
