@@ -83,6 +83,12 @@ export interface InvitationTx {
   event: {
     update(args: { where: { id: string }; data: { status: "PUBLISHED" } }): Promise<unknown>;
   };
+  draftRun: {
+    updateMany(args: {
+      where: { id: string; publishedAt: null };
+      data: { publishedAt: Date };
+    }): Promise<{ count: number }>;
+  };
 }
 
 /** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
@@ -185,6 +191,14 @@ export function createPrismaInvitationRepository(db: InvitationRowSource): Invit
           await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR UPDATE`;
         }
         await tx.$queryRaw`SELECT "id" FROM "Shift" WHERE "eventId" = ${request.eventId} ORDER BY "id" FOR UPDATE`;
+        if (request.publish) {
+          // Claims the run: a second publish waits on this row, then matches nothing and stops.
+          const { count } = await tx.draftRun.updateMany({
+            where: { id: request.publish.draftRunId, publishedAt: null },
+            data: { publishedAt: new Date(request.now) },
+          });
+          if (count === 0) return { sent: [], rejected: [], alreadyPublished: true };
+        }
         const [shiftRows, pendingRows] = await Promise.all([
           tx.shift.findMany({ orderBy: order, include }),
           tx.shiftInvitation.findMany({ where: { status: "PENDING" } }),
@@ -209,7 +223,7 @@ export function createPrismaInvitationRepository(db: InvitationRowSource): Invit
         if (request.publish) {
           await tx.event.update({ where: { id: request.eventId }, data: { status: "PUBLISHED" } });
         }
-        return { sent, rejected };
+        return { sent, rejected, alreadyPublished: false };
       });
     },
     async accept(id, volunteerId, now) {

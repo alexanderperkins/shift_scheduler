@@ -37,7 +37,10 @@ export function createInMemoryDraftRunRepository({
       change(id, { accepted });
     },
     async markPublished(id, at) {
+      const run = runs.find((r) => r.id === id);
+      if (!run || run.publishedAt) return false;
       change(id, { publishedAt: at });
+      return true;
     },
   };
 }

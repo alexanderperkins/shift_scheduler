@@ -157,7 +157,8 @@ export async function editDraft(
 
 /**
  * Publishes the event's newest draft: one invitation for every proposal that still passes the
- * checks, and the event set to PUBLISHED, in one repository step. Nobody is assigned until they
+ * checks, the run marked published and the event set to PUBLISHED, in one repository step (a
+ * second publish of the same run, even at the same moment, sends nothing). Nobody is assigned until they
  * accept, and nobody already on a shift is touched.
  */
 export async function publishDraft(deps: PublishDeps, eventId: unknown): Promise<PublishResult> {
@@ -166,16 +167,15 @@ export async function publishDraft(deps: PublishDeps, eventId: unknown): Promise
   const run = await deps.drafts.latestForEvent(auth.event.id);
   if (!run) return { status: "no-draft" };
   if (run.publishedAt) return { status: "already-published" };
-  const now = deps.now().toISOString();
   const result = await deps.invitations.send({
     eventId: auth.event.id,
     proposed: run.accepted,
     invitedById: auth.user.id,
-    now,
+    now: deps.now().toISOString(),
     ...(await orgContext(deps, auth.event.orgId)),
-    publish: true,
+    publish: { draftRunId: run.id },
   });
-  await deps.drafts.markPublished(run.id, now);
+  if (result.alreadyPublished) return { status: "already-published" };
   return { status: "published", sent: result.sent.length, rejected: result.rejected };
 }
 
@@ -195,7 +195,7 @@ export async function inviteVolunteer(
     invitedById: auth.user.id,
     now: deps.now().toISOString(),
     ...(await orgContext(deps, auth.event.orgId)),
-    publish: false,
+    publish: null,
   });
   const [refused] = result.rejected;
   return refused ? { status: "rejected", rejection: refused.rejection } : { status: "invited" };

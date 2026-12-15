@@ -55,8 +55,12 @@ export interface DraftRunRowSource {
     }): Promise<DraftRunRow | null>;
     update(args: {
       where: { id: string };
-      data: { accepted: Prisma.InputJsonValue } | { publishedAt: Date };
+      data: { accepted: Prisma.InputJsonValue };
     }): Promise<unknown>;
+    updateMany(args: {
+      where: { id: string; publishedAt: null };
+      data: { publishedAt: Date };
+    }): Promise<{ count: number }>;
   };
 }
 
@@ -135,7 +139,11 @@ export function createPrismaDraftRunRepository(db: DraftRunRowSource): DraftRunR
       });
     },
     async markPublished(id, at) {
-      await db.draftRun.update({ where: { id }, data: { publishedAt: new Date(at) } });
+      const { count } = await db.draftRun.updateMany({
+        where: { id, publishedAt: null },
+        data: { publishedAt: new Date(at) },
+      });
+      return count > 0;
     },
   };
 }

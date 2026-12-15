@@ -129,6 +129,7 @@ export function getInvitationRepository(): InvitationRepository {
     : createInMemoryInvitationRepository({
         shifts: getShiftRepository(),
         events: getEventRepository(),
+        drafts: getDraftRunRepository(),
       });
   return cache.invitationRepository;
 }

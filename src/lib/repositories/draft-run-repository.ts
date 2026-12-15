@@ -8,5 +8,9 @@ export interface DraftRunRepository {
   latestForEvent(eventId: string): Promise<DraftRun | null>;
   /** Replaces the run's accepted proposals after an organizer's edit (#17). */
   saveAccepted(id: string, accepted: readonly ProposedAssignment[]): Promise<void>;
-  markPublished(id: string, at: string): Promise<void>;
+  /**
+   * Sets publishedAt only if the run exists and is not published yet. Returns whether it did, so
+   * two publishes can't both go ahead.
+   */
+  markPublished(id: string, at: string): Promise<boolean>;
 }

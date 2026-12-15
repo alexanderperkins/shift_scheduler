@@ -1,4 +1,5 @@
 import { planInvitations, type RemovalNotice, type ShiftInvitation } from "@/lib/domain/invitation";
+import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { InMemoryOptions } from "@/lib/repositories/in-memory-shift-repository";
 import type { InvitationRepository } from "@/lib/repositories/invitation-repository";
@@ -12,7 +13,11 @@ const newestFirst = <T extends { createdAt: string }>(list: T[]) =>
  * Good enough for tests and no-database demos; the Prisma version does each write in a transaction.
  */
 export function createInMemoryInvitationRepository(
-  deps: { shifts: ShiftRepository; events: Pick<EventRepository, "publish"> },
+  deps: {
+    shifts: ShiftRepository;
+    events: Pick<EventRepository, "publish">;
+    drafts: Pick<DraftRunRepository, "markPublished">;
+  },
   { newId = () => crypto.randomUUID() }: InMemoryOptions = {},
 ): InvitationRepository {
   let invitations: ShiftInvitation[] = [];
@@ -35,6 +40,11 @@ export function createInMemoryInvitationRepository(
       }));
     },
     async send(request) {
+      // Claim the run first: markPublished checks and sets in one call, so a second publish stops here.
+      if (request.publish) {
+        const claimed = await deps.drafts.markPublished(request.publish.draftRunId, request.now);
+        if (!claimed) return { sent: [], rejected: [], alreadyPublished: true };
+      }
       const shifts = await deps.shifts.listAll();
       const { accepted, rejected } = planInvitations({ ...request, shifts, invitations });
       const sent: ShiftInvitation[] = accepted.map((p) => ({
@@ -48,7 +58,7 @@ export function createInMemoryInvitationRepository(
       }));
       invitations = [...invitations, ...sent];
       if (request.publish) await deps.events.publish(request.eventId);
-      return { sent, rejected };
+      return { sent, rejected, alreadyPublished: false };
     },
     async accept(id, volunteerId, now) {
       const invitation = invitations.find((i) => i.id === id) ?? null;

@@ -13,13 +13,19 @@ export type SendInvitationsRequest = {
   readonly availability: readonly AvailabilityWindow[];
   /** The event's org's volunteer ids. */
   readonly volunteerIds: readonly string[];
-  /** Also set the event to PUBLISHED, in the same transaction. */
-  readonly publish: boolean;
+  /**
+   * Publish this draft run with the invitations: claim its publishedAt (only if it is still unset)
+   * and set the event to PUBLISHED, in the same transaction. If the run was already published,
+   * nothing is written and the result says so. Null for a manual invite.
+   */
+  readonly publish: { readonly draftRunId: string } | null;
 };
 
 export type SendInvitationsResult = {
   readonly sent: readonly ShiftInvitation[];
   readonly rejected: readonly RejectedAssignment[];
+  /** True when `publish` named a run that was already published, so nothing was sent. */
+  readonly alreadyPublished: boolean;
 };
 
 export type DeclineCheck =
