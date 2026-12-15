@@ -9,6 +9,7 @@ import {
 import { checkWithdraw } from "@/lib/domain/withdraw";
 import type { InvitationRepository } from "@/lib/repositories/invitation-repository";
 import {
+  hasCheckedIn,
   include,
   lockVolunteerAndShift,
   order,
@@ -274,7 +275,8 @@ export function createPrismaInvitationRepository(db: InvitationRowSource): Invit
           return { allowed: false, reason: "unknown-shift" } as const;
         }
         const [row] = await tx.shift.findMany({ where: { id: shiftId }, orderBy: order, include });
-        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now, false);
+        const checkedIn = await hasCheckedIn(tx, volunteerId, shiftId);
+        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now, checkedIn);
         if (check.allowed) {
           await tx.shiftAssignment.delete({
             where: { shiftId_userId: { shiftId, userId: volunteerId } },
