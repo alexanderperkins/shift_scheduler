@@ -46,6 +46,15 @@ export interface AssignmentTx {
       where: { shiftId_userId: { shiftId: string; userId: string } };
     }): Promise<unknown>;
   };
+  attendance: AttendanceLookup;
+}
+
+/** Reads whether a volunteer has an attendance record (has checked in) on a shift. */
+export interface AttendanceLookup {
+  findUnique(args: {
+    where: { volunteerId_shiftId: { volunteerId: string; shiftId: string } };
+    select: { id: true };
+  }): Promise<{ id: string } | null>;
 }
 
 /** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */

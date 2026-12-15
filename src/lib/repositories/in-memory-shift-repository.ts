@@ -11,6 +11,8 @@ function copyShift(shift: Shift): Shift {
 export type InMemoryOptions = {
   /** Makes ids for new rows. Tests inject a counter so ids are deterministic. */
   newId?: () => string;
+  /** True when the volunteer has checked in to the shift (issue #18). Synchronous, so withdraw stays atomic. */
+  hasCheckedIn?: (shiftId: string, volunteerId: string) => boolean;
 };
 
 export function createInMemoryShiftRepository(

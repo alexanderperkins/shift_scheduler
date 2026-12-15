@@ -215,6 +215,19 @@ describe("in-memory ShiftRepository signUp and withdraw", () => {
     expect(await repo.listAll()).toEqual(before);
   });
 
+  it("blocks withdrawing once the volunteer has checked in, and keeps the assignment", async () => {
+    const repo = createInMemoryShiftRepository(
+      [shiftAt("s1", "13:00", "15:00", { assignedVolunteerIds: ["vol-a"] })],
+      { hasCheckedIn: (shiftId, volunteerId) => shiftId === "s1" && volunteerId === "vol-a" },
+    );
+
+    expect(await repo.withdraw("s1", "vol-a", NOW)).toEqual({
+      allowed: false,
+      reason: "checked-in",
+    });
+    expect((await repo.get("s1"))?.assignedVolunteerIds).toEqual(["vol-a"]);
+  });
+
   it("lets only one of two simultaneous signups take the last spot", async () => {
     const repo = createInMemoryShiftRepository([
       shiftAt("s1", "13:00", "15:00", { maxStaff: 2, assignedVolunteerIds: ["vol-x"] }),

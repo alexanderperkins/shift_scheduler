@@ -13,6 +13,7 @@ import {
   lockVolunteerAndShift,
   order,
   toShift,
+  type AttendanceLookup,
   type ShiftRow,
 } from "@/lib/repositories/prisma-shift-repository";
 
@@ -77,6 +78,7 @@ export interface InvitationTx {
       where: { shiftId_userId: { shiftId: string; userId: string } };
     }): Promise<unknown>;
   };
+  attendance: AttendanceLookup;
   notification: {
     create(args: { data: Omit<NotificationRow, "id" | "read"> }): Promise<unknown>;
   };
