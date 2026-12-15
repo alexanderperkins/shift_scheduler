@@ -134,6 +134,30 @@ describe("validateDraft: overlapping assignments", () => {
     });
   });
 
+  it("rejects an assignment that overlaps a shift the volunteer already has by one minute", () => {
+    const shifts = [
+      makeShift("tickets", "10:00", "12:00"),
+      makeShift("cleanup", "11:59", "13:00", ["vol-a"]),
+    ];
+    const proposal = propose("tickets", "vol-a");
+
+    expect(run({ shifts, proposed: [proposal] }).rejected).toEqual([
+      { ...proposal, rejection: "overlap", conflictingShiftIds: ["cleanup"] },
+    ]);
+  });
+
+  it("rejects an assignment to a shift that lies fully inside one the volunteer already has", () => {
+    const shifts = [
+      makeShift("briefing", "10:30", "11:00"),
+      makeShift("all-day", "09:00", "17:00", ["vol-a"]),
+    ];
+    const proposal = propose("briefing", "vol-a");
+
+    expect(run({ shifts, proposed: [proposal] }).rejected).toEqual([
+      { ...proposal, rejection: "overlap", conflictingShiftIds: ["all-day"] },
+    ]);
+  });
+
   it("ignores overlaps with cancelled shifts", () => {
     const shifts = [
       makeShift("tickets", "10:00", "12:00"),
