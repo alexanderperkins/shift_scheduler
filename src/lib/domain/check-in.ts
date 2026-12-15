@@ -44,3 +44,34 @@ export function canCheckIn(
   if (assignment.attendance !== null) return { allowed: false, reason: "already-checked-in" };
   return { allowed: true };
 }
+
+export type CheckOutBlockReason =
+  "not-checked-in" | "not-own-record" | "already-checked-out" | "before-check-in";
+
+export type CheckOutCheck =
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: CheckOutBlockReason };
+
+/**
+ * Applies the check-out rules: only your own open record, and not before its check-in. A late
+ * check-out is allowed; service hours clamp it to the shift's end.
+ */
+export function canCheckOut(
+  _record: AttendanceRecord | null,
+  _user: Pick<CurrentUser, "id">,
+  _now: string,
+): CheckOutCheck {
+  throw new Error("canCheckOut is not implemented yet");
+}
+
+export type ConfirmBlockReason = "not-checked-out" | "already-confirmed";
+
+export type ConfirmCheck =
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: ConfirmBlockReason };
+
+/**
+ * Applies the confirm rules: an organizer can confirm a record once, and only after the volunteer
+ * checked out, so only complete records count toward hours. The role is checked by the service.
+ */
+export function canConfirm(_record: AttendanceRecord): ConfirmCheck {
+  throw new Error("canConfirm is not implemented yet");
+}
