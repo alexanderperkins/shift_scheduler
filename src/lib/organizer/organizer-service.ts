@@ -54,8 +54,9 @@ async function authorizeEvent(deps: OrganizerDeps, eventId: unknown): Promise<Or
   return event;
 }
 
+/** Matches only the two denial results: an OrgEvent has its own `status` (DRAFT or PUBLISHED). */
 function isDenied<T extends object>(value: T | Denied): value is Denied {
-  return "status" in value;
+  return value === FORBIDDEN || value === NOT_FOUND;
 }
 
 /** Creates an event in `orgId`. The role is checked before the input, so outsiders see no field errors. */

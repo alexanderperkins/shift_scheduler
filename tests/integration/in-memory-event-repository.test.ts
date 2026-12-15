@@ -98,3 +98,71 @@ describe("in-memory EventRepository", () => {
     expect((await repo.listByOrg("org-1")).map((e) => [e.id, e.name])).toEqual([["e1", "e1"]]);
   });
 });
+
+describe("in-memory EventRepository.listPublished (#21)", () => {
+  const browseSeed = [
+    makeEvent("fair", { name: "Spring Fair", category: "COMMUNITY", status: "PUBLISHED" }),
+    makeEvent("gala", { name: "Winter Gala", category: "FUNDRAISING", status: "PUBLISHED" }),
+    makeEvent("cleanup", { name: "Park Cleanup", category: "ENVIRONMENT", status: "PUBLISHED" }),
+    makeEvent("plan", { name: "Fair Planning", category: "COMMUNITY", status: "DRAFT" }),
+    // Fixtures from before #17 have no status: they are drafts, like the database default.
+    makeEvent("legacy", { name: "Old Fair", category: "COMMUNITY" }),
+    makeEvent("other", {
+      name: "Other Org Fair",
+      category: "COMMUNITY",
+      status: "PUBLISHED",
+      orgId: "org-2",
+    }),
+  ];
+  const all = { orgIds: ["org-1"], categories: [], name: "" } as const;
+
+  async function ids(filter: Parameters<ReturnType<typeof repoWith>["listPublished"]>[0]) {
+    return (await repoWith(browseSeed).listPublished(filter)).map((e) => e.id);
+  }
+
+  it("lists only published events of the given orgs, by name then id, hiding drafts", async () => {
+    expect(await ids(all)).toEqual(["cleanup", "fair", "gala"]);
+  });
+
+  it("lists published events across several orgs", async () => {
+    expect(await ids({ ...all, orgIds: ["org-1", "org-2"] })).toEqual([
+      "other",
+      "cleanup",
+      "fair",
+      "gala",
+    ]);
+  });
+
+  it("returns nothing when no orgs are given", async () => {
+    expect(await ids({ ...all, orgIds: [] })).toEqual([]);
+  });
+
+  it("keeps only events in one of the chosen categories", async () => {
+    expect(await ids({ ...all, categories: ["COMMUNITY"] })).toEqual(["fair"]);
+    expect(await ids({ ...all, categories: ["COMMUNITY", "ENVIRONMENT"] })).toEqual([
+      "cleanup",
+      "fair",
+    ]);
+  });
+
+  it("keeps only events whose name contains the text, ignoring case", async () => {
+    expect(await ids({ ...all, name: "GALA" })).toEqual(["gala"]);
+    expect(await ids({ ...all, name: "an" })).toEqual(["cleanup"]);
+    expect(await ids({ ...all, name: "nothing like it" })).toEqual([]);
+  });
+
+  it("applies the category and name filters together", async () => {
+    expect(await ids({ ...all, categories: ["COMMUNITY", "FUNDRAISING"], name: "fair" })).toEqual([
+      "fair",
+    ]);
+    expect(await ids({ ...all, categories: ["ENVIRONMENT"], name: "gala" })).toEqual([]);
+  });
+
+  it("returns copies, so callers can't alter stored events", async () => {
+    const repo = repoWith(browseSeed);
+    const [first] = await repo.listPublished(all);
+    (first as { name: string }).name = "hacked";
+
+    expect((await repo.listPublished(all)).map((e) => e.name)).not.toContain("hacked");
+  });
+});
