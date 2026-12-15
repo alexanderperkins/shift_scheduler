@@ -98,4 +98,24 @@ describe("organizer Server Actions", () => {
     expect(await getShiftRepository().get("shift-tickets")).toEqual(before);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("forbids a volunteer from creating a shift through the Server Action and saves nothing", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+    const before = await getShiftRepository().listByEvent("food-drive");
+
+    expect(await saveShiftAction("food-drive", null, validShift)).toEqual({ status: "forbidden" });
+
+    expect(await getShiftRepository().listByEvent("food-drive")).toEqual(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("forbids a signed-out visitor from creating a shift through the Server Action", async () => {
+    getSessionUserId.mockResolvedValue(null);
+    const before = await getShiftRepository().listByEvent("food-drive");
+
+    expect(await saveShiftAction("food-drive", null, validShift)).toEqual({ status: "forbidden" });
+
+    expect(await getShiftRepository().listByEvent("food-drive")).toEqual(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
 });
