@@ -20,6 +20,10 @@ export type VolunteerShiftRow = {
   readonly ended: boolean;
   /** The volunteer's hours status, set only on their ended shifts. */
   readonly hours: HoursStatus | null;
+  /** True once the volunteer has a record on this shift (then they can't withdraw). */
+  readonly checkedIn: boolean;
+  /** The attendance button to offer the volunteer on this shift, if any (issue #18). */
+  readonly attendanceAction: "check-in" | "check-out" | null;
 };
 
 /**
@@ -63,6 +67,8 @@ export function volunteerShiftRows(
         cancelled: shift.cancelled,
         ended,
         hours: mine && ended ? hoursStatus(attendance, volunteerId, shift.id) : null,
+        checkedIn: false,
+        attendanceAction: null,
       };
     });
 }
