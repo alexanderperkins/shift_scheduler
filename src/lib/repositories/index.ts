@@ -1,10 +1,16 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
+import type { DraftCooldownRepository } from "@/lib/repositories/draft-cooldown-repository";
+import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
+import { createInMemoryDraftCooldownRepository } from "@/lib/repositories/in-memory-draft-cooldown-repository";
+import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
+import { createPrismaDraftCooldownRepository } from "@/lib/repositories/prisma-draft-cooldown-repository";
+import { createPrismaDraftRunRepository } from "@/lib/repositories/prisma-draft-run-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import {
   createInMemoryOrgRepository,
@@ -16,6 +22,7 @@ import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
+import { DRAFT_DEMO_ORG, draftDemoAt, draftDemoEvents } from "@/lib/repositories/seed-draft-demo";
 import { createPrismaUserRepository } from "@/lib/repositories/prisma-user-repository";
 import { DEMO_ORG, seedEvents } from "@/lib/repositories/seed-events";
 import { seedInvites } from "@/lib/repositories/seed-invites";
@@ -25,6 +32,7 @@ import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
 
 export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+export type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
 export type { OrgRepository } from "@/lib/repositories/org-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
@@ -35,6 +43,8 @@ const cache = globalThis as unknown as {
   shiftRepository?: ShiftRepository;
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
+  draftRunRepository?: DraftRunRepository;
+  draftCooldownRepository?: DraftCooldownRepository;
   userRepository?: UserRepository;
   orgRepository?: OrgRepository;
   inMemoryOrgRepository?: InMemoryOrgRepository;
@@ -47,7 +57,10 @@ const cache = globalThis as unknown as {
 export function getShiftRepository(): ShiftRepository {
   cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
-    : createInMemoryShiftRepository(seedShifts);
+    : createInMemoryShiftRepository([
+        ...seedShifts,
+        ...draftDemoAt(new Date().toISOString()).shifts,
+      ]);
   return cache.shiftRepository;
 }
 
@@ -62,7 +75,7 @@ export function getUserRepository(): UserRepository {
 /** Without a database, orgs and memberships live in one in-memory store that the user repository also reads. */
 function inMemoryOrgs(): InMemoryOrgRepository {
   cache.inMemoryOrgRepository ??= createInMemoryOrgRepository(
-    [DEMO_ORG],
+    [DEMO_ORG, DRAFT_DEMO_ORG],
     seedUserRecords,
     seedInvites,
   );
@@ -81,7 +94,7 @@ export function getOrgRepository(): OrgRepository {
 export function getEventRepository(): EventRepository {
   cache.eventRepository ??= process.env.DATABASE_URL
     ? createPrismaEventRepository(getPrismaClient())
-    : createInMemoryEventRepository(seedEvents);
+    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents]);
   return cache.eventRepository;
 }
 
@@ -89,6 +102,25 @@ export function getEventRepository(): EventRepository {
 export function getAvailabilityRepository(): AvailabilityRepository {
   cache.availabilityRepository ??= process.env.DATABASE_URL
     ? createPrismaAvailabilityRepository(getPrismaClient())
-    : createInMemoryAvailabilityRepository(seedAvailability);
+    : createInMemoryAvailabilityRepository([
+        ...seedAvailability,
+        ...draftDemoAt(new Date().toISOString()).availability,
+      ]);
   return cache.availabilityRepository;
+}
+
+/** The app's schedule draft repository (issue #16), chosen the same way as the shift repository. */
+export function getDraftRunRepository(): DraftRunRepository {
+  cache.draftRunRepository ??= process.env.DATABASE_URL
+    ? createPrismaDraftRunRepository(getPrismaClient())
+    : createInMemoryDraftRunRepository();
+  return cache.draftRunRepository;
+}
+
+/** When each event's last paid draft started (the draft cooldown), chosen the same way. */
+export function getDraftCooldownRepository(): DraftCooldownRepository {
+  cache.draftCooldownRepository ??= process.env.DATABASE_URL
+    ? createPrismaDraftCooldownRepository(getPrismaClient())
+    : createInMemoryDraftCooldownRepository();
+  return cache.draftCooldownRepository;
 }

@@ -73,6 +73,13 @@ describe("create organization page (/orgs/new)", () => {
     expect(html).toMatch(/<input[^>]*name="name"/);
     expect(html).toContain("You&#x27;ll be its org admin");
   });
+
+  it("links back to the home page", async () => {
+    getSessionUserId.mockResolvedValue("vol-ana");
+    const html = renderToStaticMarkup(await NewOrgPage());
+
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>← Home<\/a>/);
+  });
 });
 
 describe("org page (/orgs/[orgId])", () => {
@@ -90,8 +97,14 @@ describe("org page (/orgs/[orgId])", () => {
     expect(html).toContain("Remove");
     expect(html).toContain("Create invite link");
     expect(html).toContain("Expires Mon, Dec 21");
-    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard"[^>]*>Open dashboard/);
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard\?org=org-demo"[^>]*>Open dashboard/);
     expect(html).not.toContain("open-1");
+  });
+
+  it("links back to the home page", async () => {
+    const html = renderToStaticMarkup(await adminPage("org-demo"));
+
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>← Home<\/a>/);
   });
 
   it("shows a volunteer the events and members, read-only", async () => {

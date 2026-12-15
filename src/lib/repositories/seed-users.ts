@@ -1,4 +1,9 @@
 import type { Role, UserRecord } from "@/lib/domain/permissions";
+import {
+  draftDemoMemberships,
+  draftDemoUsers,
+  DRAFT_DEMO_ORG,
+} from "@/lib/repositories/seed-draft-demo";
 import { DEMO_ORG_ID } from "@/lib/repositories/seed-events";
 
 /**
@@ -24,9 +29,19 @@ export const seedUsers: readonly { id: string; name: string; email: string; role
     { id: "user-newcomer", name: "Nora Newcomer", email: "nora@example.com", role: null },
   ];
 
-/** The seed users as the in-memory repository stores them. */
-export const seedUserRecords: readonly UserRecord[] = seedUsers.map(({ id, name, role }) => ({
-  id,
-  name,
-  memberships: role ? [{ orgId: DEMO_ORG_ID, role }] : [],
-}));
+/** Memberships in the Draft Test Club org (seed-draft-demo.ts), by user id. */
+function draftDemoMembershipsOf(userId: string) {
+  return draftDemoMemberships
+    .filter((m) => m.userId === userId)
+    .map((m) => ({ orgId: DRAFT_DEMO_ORG.id, role: m.role }));
+}
+
+/** The seed users, plus the Draft Test Club volunteers, as the in-memory repository stores them. */
+export const seedUserRecords: readonly UserRecord[] = [
+  ...seedUsers.map(({ id, name, role }) => ({
+    id,
+    name,
+    memberships: [...(role ? [{ orgId: DEMO_ORG_ID, role }] : []), ...draftDemoMembershipsOf(id)],
+  })),
+  ...draftDemoUsers.map(({ id, name }) => ({ id, name, memberships: draftDemoMembershipsOf(id) })),
+];

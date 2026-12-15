@@ -7,6 +7,13 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type EventCategory } from "../src/generated/prisma/client";
 import { seedAvailability } from "../src/lib/repositories/seed-availability";
+import {
+  DRAFT_DEMO_ORG,
+  draftDemoAt,
+  draftDemoEvents,
+  draftDemoMemberships,
+  draftDemoUsers,
+} from "../src/lib/repositories/seed-draft-demo";
 import { seedShifts } from "../src/lib/repositories/seed-shifts";
 import { seedUsers } from "../src/lib/repositories/seed-users";
 // Demo invite links (#20).
@@ -87,7 +94,29 @@ async function main(): Promise<void> {
     await prisma.invite.upsert({ where: { id }, update: data, create: { id, ...data } });
   }
 
-  for (const shift of seedShifts) {
+  // Draft Test Club (#16): a second org with test data for the AI schedule draft.
+  await prisma.org.upsert({ where: { id: DRAFT_DEMO_ORG.id }, update: {}, create: DRAFT_DEMO_ORG });
+  for (const user of draftDemoUsers) {
+    await prisma.user.upsert({ where: { id: user.id }, update: {}, create: user });
+  }
+  for (const { userId, role } of draftDemoMemberships) {
+    await prisma.membership.upsert({
+      where: { userId_orgId: { userId, orgId: DRAFT_DEMO_ORG.id } },
+      update: { role },
+      create: { userId, orgId: DRAFT_DEMO_ORG.id, role },
+    });
+  }
+  for (const { id, orgId, name, category, address, description } of draftDemoEvents) {
+    await prisma.event.upsert({
+      where: { id },
+      update: {},
+      create: { id, orgId, name, category, address, description, status: "PUBLISHED" },
+    });
+  }
+
+  // Re-seeding after the demo dates pass moves the Draft Test Club shifts forward (draftDemoAt).
+  const draftDemo = draftDemoAt(new Date().toISOString());
+  for (const shift of [...seedShifts, ...draftDemo.shifts]) {
     const data = {
       eventId: shift.eventId,
       start: new Date(shift.start),
@@ -107,14 +136,16 @@ async function main(): Promise<void> {
     });
   }
 
-  for (const { id, volunteerId, start, end } of seedAvailability) {
+  for (const { id, volunteerId, start, end } of [...seedAvailability, ...draftDemo.availability]) {
     const data = { userId: volunteerId, start: new Date(start), end: new Date(end) };
     await prisma.availability.upsert({ where: { id }, update: data, create: { id, ...data } });
   }
 
   console.log(
-    `Seeded 1 org, ${users.length} users, ${events.length} events, ${seedShifts.length} shifts, ` +
-      `${seedAvailability.length} availability windows.`,
+    `Seeded 2 orgs, ${users.length + draftDemoUsers.length} users, ` +
+      `${events.length + draftDemoEvents.length} events, ` +
+      `${seedShifts.length + draftDemo.shifts.length} shifts, ` +
+      `${seedAvailability.length + draftDemo.availability.length} availability windows.`,
   );
 }
 

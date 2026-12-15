@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConsoleFrame, loadConsoleEvents } from "@/app/organizer/_components/console-frame";
+import { DraftPanel } from "@/app/organizer/_components/draft-panel";
 import { EventHeader } from "@/app/organizer/_components/event-header";
 import { NoAccess } from "@/app/organizer/_components/no-access";
 import { OpsShiftTable } from "@/app/organizer/_components/ops-shift-table";
@@ -9,7 +11,13 @@ import { card, cardTitle, primaryButton } from "@/app/organizer/_components/styl
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canManageEvents } from "@/lib/domain/permissions";
 import { summarizeStaffing } from "@/lib/domain/staffing-summary";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import { loadLatestDraft } from "@/lib/organizer/draft-service";
+import {
+  getDraftRunRepository,
+  getEventRepository,
+  getOrgRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
 import { organizerEventPath } from "@/lib/routes";
 
 // Read on every request so saved changes show up immediately.
@@ -28,7 +36,17 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const shifts = await getShiftRepository().listByEvent(event.id);
+  const [shifts, draft, members, navEvents] = await Promise.all([
+    getShiftRepository().listByEvent(event.id),
+    loadLatestDraft(
+      { user, events: getEventRepository(), drafts: getDraftRunRepository() },
+      event.id,
+    ),
+    getOrgRepository().listMembers(event.orgId),
+    loadConsoleEvents(event.orgId),
+  ]);
+  const run = draft.status === "ok" ? draft.run : null;
+  const names = new Map(members.map((m) => [m.userId, m.name]));
   const editingId = typeof query.shift === "string" ? query.shift : undefined;
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
   const latestEnd = shifts
@@ -42,40 +60,43 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   const formOpen = Boolean(editing) || query.add === "1";
 
   return (
-    <div className="grid content-start gap-4">
-      <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
-      <EventHeader event={event} />
-      <section className={card} aria-labelledby="h-shifts">
-        <div className="mb-3 flex flex-wrap items-center gap-2.5">
-          <h2 id="h-shifts" className={cardTitle}>
-            Shifts
-          </h2>
-          <p className="m-0 flex-1 text-xs text-ops-muted">
-            {`${activeCount} active · ${shifts.length - activeCount} cancelled`}
-          </p>
-          {!formOpen && (
-            <Link
-              href={`${organizerEventPath(event.id)}?add=1`}
-              scroll={false}
-              className={primaryButton}
-            >
-              + Add shift
-            </Link>
-          )}
-        </div>
-        <StaffingStats summary={summarizeStaffing(shifts)} />
-        <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
-      </section>
-      {formOpen && (
-        <div className="max-w-xl">
-          <ShiftForm
-            key={editing?.id ?? "new"}
-            eventId={event.id}
-            shift={editing}
-            suggestedStart={latestEnd}
-          />
-        </div>
-      )}
-    </div>
+    <ConsoleFrame orgId={event.orgId} events={navEvents}>
+      <div className="grid content-start gap-4">
+        <p className="m-0 -mb-2 text-xs text-ops-muted">Events / {event.name}</p>
+        <EventHeader event={event} />
+        <section className={card} aria-labelledby="h-shifts">
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+            <h2 id="h-shifts" className={cardTitle}>
+              Shifts
+            </h2>
+            <p className="m-0 flex-1 text-xs text-ops-muted">
+              {`${activeCount} active · ${shifts.length - activeCount} cancelled`}
+            </p>
+            {!formOpen && (
+              <Link
+                href={`${organizerEventPath(event.id)}?add=1`}
+                scroll={false}
+                className={primaryButton}
+              >
+                + Add shift
+              </Link>
+            )}
+          </div>
+          <StaffingStats summary={summarizeStaffing(shifts)} />
+          <OpsShiftTable eventId={event.id} shifts={shifts} editingShiftId={editing?.id} />
+        </section>
+        <DraftPanel eventId={event.id} run={run} shifts={shifts} names={names} />
+        {formOpen && (
+          <div className="max-w-xl">
+            <ShiftForm
+              key={editing?.id ?? "new"}
+              eventId={event.id}
+              shift={editing}
+              suggestedStart={latestEnd}
+            />
+          </div>
+        )}
+      </div>
+    </ConsoleFrame>
   );
 }

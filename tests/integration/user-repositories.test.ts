@@ -15,7 +15,11 @@ describe("in-memory UserRepository", () => {
     expect(await repo.findCurrentUser("user-admin")).toEqual({
       id: "user-admin",
       name: "Avery Admin",
-      memberships: [{ orgId: "org-demo", role: "ORG_ADMIN" }],
+      memberships: [
+        { orgId: "org-demo", role: "ORG_ADMIN" },
+        // Also an admin of the Draft Test Club demo org (seed-draft-demo.ts); org-demo stays primary.
+        { orgId: "org-draft-test", role: "ORG_ADMIN" },
+      ],
       orgId: "org-demo",
       role: "ORG_ADMIN",
     });

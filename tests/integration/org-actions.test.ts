@@ -130,6 +130,9 @@ describe("member management", () => {
     await expect(
       removeMemberAction(form({ orgId: "org-demo", userId: "vol-ana" })),
     ).rejects.toThrow("NEXT_REDIRECT /orgs/org-demo?notice=forbidden");
-    expect(await rolesOf("vol-ana")).toEqual([{ orgId: "org-demo", role: "VOLUNTEER" }]);
+    expect(await rolesOf("vol-ana")).toEqual([
+      { orgId: "org-demo", role: "VOLUNTEER" },
+      { orgId: "org-draft-test", role: "VOLUNTEER" },
+    ]);
   });
 });

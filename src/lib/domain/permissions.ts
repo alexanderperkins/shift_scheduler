@@ -35,6 +35,17 @@ export function managedOrgId(user: CurrentUser | null): string | null {
   return user?.memberships.find((m) => EVENT_MANAGER_ROLES.includes(m.role))?.orgId ?? null;
 }
 
+/**
+ * The org an organizer page shows: the one named in the URL (`?org=`, untrusted) if the user manages
+ * it, the user's first managed org when the URL names none, and null otherwise. An org the user
+ * doesn't manage is refused, never swapped for another one.
+ */
+export function pickManagedOrgId(user: CurrentUser | null, requested: unknown): string | null {
+  const value = Array.isArray(requested) ? requested[0] : requested;
+  if (typeof value !== "string" || value === "") return managedOrgId(user);
+  return canManageEvents(user, value) ? value : null;
+}
+
 // #12 adds requireRole(orgId, roles), which may replace canVolunteerIn and canManageEvents.
 
 /** True when `user` has the VOLUNTEER role in `orgId`. Signed-out visitors (null) never do. */

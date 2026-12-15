@@ -6,13 +6,18 @@ vi.mock("@/lib/auth/session", () => ({ getSessionUserId }));
 // The layout's sign-out button imports Auth.js, which can't load under Vitest.
 vi.mock("@/lib/auth/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
   usePathname: () => "/organizer/dashboard",
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
 }));
 
 const { default: OrganizerLayout } = await import("@/app/organizer/(console)/layout");
+const { default: EventPage } = await import("@/app/organizer/(console)/events/[eventId]/page");
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
@@ -37,9 +42,14 @@ describe("organizer console header", () => {
     expect(html).not.toMatch(/\bbg-side\b/);
   });
 
-  it("links back to the dashboard", async () => {
-    const html = renderToStaticMarkup(await OrganizerLayout({ children: <p>child</p> }));
+  it("links back to the open event's org dashboard", async () => {
+    const html = renderToStaticMarkup(
+      await EventPage({
+        params: Promise.resolve({ eventId: "spring-fair" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
 
-    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard"[^>]*>[^<]*Dashboard/);
+    expect(html).toMatch(/<a[^>]*href="\/organizer\/dashboard\?org=org-demo"[^>]*>[^<]*Dashboard/);
   });
 });
