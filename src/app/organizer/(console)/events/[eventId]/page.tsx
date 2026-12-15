@@ -11,6 +11,7 @@ import { card, cardTitle, primaryButton } from "@/app/organizer/_components/styl
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canManageEvents } from "@/lib/domain/permissions";
 import { summarizeStaffing } from "@/lib/domain/staffing-summary";
+import { loadLatestDraft } from "@/lib/organizer/draft-service";
 import {
   getDraftRunRepository,
   getEventRepository,
@@ -35,12 +36,16 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const [shifts, run, members, navEvents] = await Promise.all([
+  const [shifts, draft, members, navEvents] = await Promise.all([
     getShiftRepository().listByEvent(event.id),
-    getDraftRunRepository().latestForEvent(event.id),
+    loadLatestDraft(
+      { user, events: getEventRepository(), drafts: getDraftRunRepository() },
+      event.id,
+    ),
     getOrgRepository().listMembers(event.orgId),
     loadConsoleEvents(event.orgId),
   ]);
+  const run = draft.status === "ok" ? draft.run : null;
   const names = new Map(members.map((m) => [m.userId, m.name]));
   const editingId = typeof query.shift === "string" ? query.shift : undefined;
   const editing = shifts.find((s) => s.id === editingId && !s.cancelled);
