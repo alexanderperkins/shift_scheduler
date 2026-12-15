@@ -56,11 +56,17 @@ export type CheckOutCheck =
  * check-out is allowed; service hours clamp it to the shift's end.
  */
 export function canCheckOut(
-  _record: AttendanceRecord | null,
-  _user: Pick<CurrentUser, "id">,
-  _now: string,
+  record: AttendanceRecord | null,
+  user: Pick<CurrentUser, "id">,
+  now: string,
 ): CheckOutCheck {
-  throw new Error("canCheckOut is not implemented yet");
+  if (record === null) return { allowed: false, reason: "not-checked-in" };
+  if (record.volunteerId !== user.id) return { allowed: false, reason: "not-own-record" };
+  if (record.checkOut !== null) return { allowed: false, reason: "already-checked-out" };
+  if (Date.parse(now) < Date.parse(record.checkIn)) {
+    return { allowed: false, reason: "before-check-in" };
+  }
+  return { allowed: true };
 }
 
 export type ConfirmBlockReason = "not-checked-out" | "already-confirmed";
@@ -72,6 +78,8 @@ export type ConfirmCheck =
  * Applies the confirm rules: an organizer can confirm a record once, and only after the volunteer
  * checked out, so only complete records count toward hours. The role is checked by the service.
  */
-export function canConfirm(_record: AttendanceRecord): ConfirmCheck {
-  throw new Error("canConfirm is not implemented yet");
+export function canConfirm(record: AttendanceRecord): ConfirmCheck {
+  if (record.checkOut === null) return { allowed: false, reason: "not-checked-out" };
+  if (record.confirmed) return { allowed: false, reason: "already-confirmed" };
+  return { allowed: true };
 }
