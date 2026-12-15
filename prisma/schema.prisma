@@ -230,3 +230,11 @@ model DraftRun {
 
   @@index([eventId, createdAt])
 }
+
+/// When each event's last paid (Claude) schedule draft started (issue #16). Claimed with one
+/// conditional upsert before the drafter runs, so failed or simultaneous drafts can't skip the
+/// one-minute cooldown. A plain eventId (no relation), so Event is unchanged.
+model DraftCooldown {
+  eventId   String   @id
+  startedAt DateTime @db.Timestamptz(3)
+}

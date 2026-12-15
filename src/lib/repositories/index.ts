@@ -1,12 +1,15 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
+import type { DraftCooldownRepository } from "@/lib/repositories/draft-cooldown-repository";
 import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
+import { createInMemoryDraftCooldownRepository } from "@/lib/repositories/in-memory-draft-cooldown-repository";
 import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
+import { createPrismaDraftCooldownRepository } from "@/lib/repositories/prisma-draft-cooldown-repository";
 import { createPrismaDraftRunRepository } from "@/lib/repositories/prisma-draft-run-repository";
 import { createPrismaEventRepository } from "@/lib/repositories/prisma-event-repository";
 import {
@@ -41,6 +44,7 @@ const cache = globalThis as unknown as {
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
   draftRunRepository?: DraftRunRepository;
+  draftCooldownRepository?: DraftCooldownRepository;
   userRepository?: UserRepository;
   orgRepository?: OrgRepository;
   inMemoryOrgRepository?: InMemoryOrgRepository;
@@ -111,4 +115,12 @@ export function getDraftRunRepository(): DraftRunRepository {
     ? createPrismaDraftRunRepository(getPrismaClient())
     : createInMemoryDraftRunRepository();
   return cache.draftRunRepository;
+}
+
+/** When each event's last paid draft started (the draft cooldown), chosen the same way. */
+export function getDraftCooldownRepository(): DraftCooldownRepository {
+  cache.draftCooldownRepository ??= process.env.DATABASE_URL
+    ? createPrismaDraftCooldownRepository(getPrismaClient())
+    : createInMemoryDraftCooldownRepository();
+  return cache.draftCooldownRepository;
 }

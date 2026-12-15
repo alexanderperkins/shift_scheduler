@@ -18,6 +18,7 @@ import { draftResultMessage } from "@/lib/organizer/draft-messages";
 import { draftSchedule } from "@/lib/organizer/draft-service";
 import {
   getAvailabilityRepository,
+  getDraftCooldownRepository,
   getDraftRunRepository,
   getEventRepository,
   getOrgRepository,
@@ -108,6 +109,7 @@ export async function draftScheduleAction(
       orgs: getOrgRepository(),
       availability: getAvailabilityRepository(),
       drafts: getDraftRunRepository(),
+      cooldowns: getDraftCooldownRepository(),
       agent: getDraftAgent(),
       now: () => new Date(),
     },

@@ -1,10 +1,10 @@
 import { DraftAgentError, type DraftAgent, type DraftAgentInput } from "@/lib/ai/draft-agent";
 import { validateDraft } from "@/lib/domain/draft";
-import { draftCooldownLeft } from "@/lib/domain/draft-cooldown";
 import type { OrgEvent } from "@/lib/domain/event";
 import type { DraftRun } from "@/lib/domain/draft-run";
 import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
+import type { DraftCooldownRepository } from "@/lib/repositories/draft-cooldown-repository";
 import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 import type { OrgRepository } from "@/lib/repositories/org-repository";
@@ -20,6 +20,7 @@ export type DraftDeps = {
   readonly orgs: Pick<OrgRepository, "listMembers">;
   readonly availability: AvailabilityRepository;
   readonly drafts: DraftRunRepository;
+  readonly cooldowns: DraftCooldownRepository;
   readonly agent: DraftAgent;
   readonly now: () => Date;
 };
@@ -79,7 +80,7 @@ async function loadDraftInput(deps: DraftDeps, event: OrgEvent): Promise<DraftAg
 
 /**
  * Runs the drafter for an event the user manages, checks every proposal with validateDraft and
- * saves the run as a DraftRun. A minute must pass after a Claude draft of the event (draftCooldownLeft). Nobody is signed up or invited: that happens only on publish (#17).
+ * saves the run as a DraftRun. A paid (Claude) draft first claims the event's one-minute cooldown (draftCooldownLeft). Nobody is signed up or invited: that happens only on publish (#17).
  */
 export async function draftSchedule(
   deps: DraftDeps,
@@ -88,11 +89,12 @@ export async function draftSchedule(
   const auth = await authorize(deps, eventId);
   if (isDenied(auth)) return auth;
   const { event, user } = auth;
-  const retryAfterSeconds = draftCooldownLeft(
-    await deps.drafts.latestForEvent(event.id),
-    deps.now().toISOString(),
-  );
-  if (retryAfterSeconds > 0) return { status: "cooling-down", retryAfterSeconds };
+  if (deps.agent.usesApi) {
+    // Claimed before the drafter runs and kept if it fails, so retries can't skip the wait.
+    const claim = await deps.cooldowns.claim(event.id, deps.now().toISOString());
+    if (!claim.claimed)
+      return { status: "cooling-down", retryAfterSeconds: claim.retryAfterSeconds };
+  }
   const input = await loadDraftInput(deps, event);
   if (!input) return { status: "forbidden" };
 
