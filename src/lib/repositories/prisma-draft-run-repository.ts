@@ -1,5 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { ProposedAssignment, RejectedAssignment } from "@/lib/domain/draft";
+import {
+  isDraftRejectionReason,
+  type ProposedAssignment,
+  type RejectedAssignment,
+} from "@/lib/domain/draft";
 import type { DraftRun } from "@/lib/domain/draft-run";
 import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 
@@ -64,11 +68,13 @@ function toProposed(value: unknown): ProposedAssignment | null {
 
 function toRejected(value: unknown): RejectedAssignment | null {
   const proposed = toProposed(value);
-  if (!proposed || !isRecord(value) || typeof value.rejection !== "string") return null;
+  if (!proposed || !isRecord(value)) return null;
+  const { rejection } = value;
+  if (typeof rejection !== "string" || !isDraftRejectionReason(rejection)) return null;
   const ids = value.conflictingShiftIds;
   return {
     ...proposed,
-    rejection: value.rejection as RejectedAssignment["rejection"],
+    rejection,
     ...(Array.isArray(ids) && { conflictingShiftIds: ids.filter((id) => typeof id === "string") }),
   };
 }

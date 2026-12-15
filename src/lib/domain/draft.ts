@@ -15,6 +15,22 @@ export type ProposedAssignment = {
  */
 export type DraftRejectionReason = SignupBlockReason | "not-volunteer" | "not-available";
 
+const REJECTION_REASONS: Record<DraftRejectionReason, true> = {
+  "unknown-shift": true,
+  "shift-cancelled": true,
+  "shift-started": true,
+  "already-assigned": true,
+  "shift-full": true,
+  overlap: true,
+  "not-volunteer": true,
+  "not-available": true,
+};
+
+/** True for a reason validateDraft can give; used to check rejections read back from storage. */
+export function isDraftRejectionReason(value: string): value is DraftRejectionReason {
+  return Object.hasOwn(REJECTION_REASONS, value);
+}
+
 export type RejectedAssignment = ProposedAssignment & {
   readonly rejection: DraftRejectionReason;
   /** Set when `rejection` is "overlap": the volunteer's shifts it overlaps, by start then id. */
