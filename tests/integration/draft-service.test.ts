@@ -6,6 +6,8 @@ import type { CurrentUser } from "@/lib/domain/permissions";
 import type { Shift } from "@/lib/domain/shift";
 import { draftSchedule, loadLatestDraft, type DraftDeps } from "@/lib/organizer/draft-service";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
+import { ruleBasedDraftAgent } from "@/lib/ai/rule-based-draft-agent";
+import { createInMemoryDraftCooldownRepository } from "@/lib/repositories/in-memory-draft-cooldown-repository";
 import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import type { ShiftInvitation } from "@/lib/domain/invitation";
@@ -60,6 +62,7 @@ const PROPOSED: ProposedAssignment[] = [
 function fakeAgent(proposed = PROPOSED) {
   const seen: DraftAgentInput[] = [];
   const agent: DraftAgent = {
+    usesApi: true,
     async draft(input) {
       seen.push(input);
       return { proposed, model: "claude-opus-5-5", inputTokens: 900, outputTokens: 120 };
@@ -83,6 +86,7 @@ function makeDeps(
     orgs,
     availability: createInMemoryAvailabilityRepository(AVAILABILITY),
     drafts: createInMemoryDraftRunRepository({ newId: () => `run-${++n}` }),
+    cooldowns: createInMemoryDraftCooldownRepository(),
     agent,
     invitations: { listPending: async () => pending },
     now: () => NOW,
@@ -149,22 +153,53 @@ describe("draftSchedule", () => {
     expect(input?.shifts.map((s) => s.id).sort()).toEqual(["fair-booth", "packing", "sorting"]);
   });
 
-  it("refuses a second Claude draft of the event within a minute, without calling Claude", async () => {
+  it("refuses a second paid draft of the event within a minute, without calling the drafter", async () => {
     const { agent, seen } = fakeAgent();
     const deps = makeDeps(organizer(), agent);
     await draftSchedule(deps, "food-drive");
 
     expect(
       await draftSchedule({ ...deps, now: () => new Date(NOW.getTime() + 15_000) }, "food-drive"),
-    ).toEqual({
-      status: "cooling-down",
-      retryAfterSeconds: 45,
-    });
+    ).toEqual({ status: "cooling-down", retryAfterSeconds: 45 });
     expect(seen).toHaveLength(1);
     expect(
       (await draftSchedule({ ...deps, now: () => new Date(NOW.getTime() + 60_000) }, "food-drive"))
         .status,
     ).toBe("saved");
+  });
+
+  it("starts the cooldown even when the paid draft fails", async () => {
+    const draft = vi.fn<DraftAgent["draft"]>(async () => {
+      throw new DraftAgentError("Claude did not finish the draft.");
+    });
+    const deps = makeDeps(organizer(), { usesApi: true, draft });
+    await draftSchedule(deps, "food-drive");
+
+    expect(await draftSchedule(deps, "food-drive")).toEqual({
+      status: "cooling-down",
+      retryAfterSeconds: 60,
+    });
+    expect(draft).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs only one of two paid drafts sent at the same moment", async () => {
+    const { agent, seen } = fakeAgent();
+    const deps = makeDeps(organizer(), agent);
+
+    const results = await Promise.all([
+      draftSchedule(deps, "food-drive"),
+      draftSchedule(deps, "food-drive"),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["cooling-down", "saved"]);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("never makes anyone wait for the free rule-based drafter", async () => {
+    const deps = makeDeps(organizer(), ruleBasedDraftAgent);
+    await draftSchedule(deps, "food-drive");
+
+    expect((await draftSchedule(deps, "food-drive")).status).toBe("saved");
   });
 
   it("checks the role before the cooldown", async () => {
@@ -191,7 +226,7 @@ describe("draftSchedule", () => {
     ["an organizer of another org", organizer("user-organizer", "org-other")],
   ])("forbids %s and never runs the drafter", async (_label, user) => {
     const draft = vi.fn<DraftAgent["draft"]>();
-    const deps = makeDeps(user, { draft });
+    const deps = makeDeps(user, { usesApi: true, draft });
 
     expect(await draftSchedule(deps, "food-drive")).toEqual({ status: "forbidden" });
     expect(draft).not.toHaveBeenCalled();
@@ -207,6 +242,7 @@ describe("draftSchedule", () => {
 
   it("reports a failed draft and saves nothing", async () => {
     const deps = makeDeps(organizer(), {
+      usesApi: true,
       async draft() {
         throw new DraftAgentError("Claude declined to draft this schedule.");
       },
@@ -221,6 +257,7 @@ describe("draftSchedule", () => {
 
   it("does not swallow unexpected errors", async () => {
     const deps = makeDeps(organizer(), {
+      usesApi: true,
       async draft() {
         throw new TypeError("bug");
       },

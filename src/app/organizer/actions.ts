@@ -31,6 +31,7 @@ import {
 } from "@/lib/organizer/publish-service";
 import {
   getAvailabilityRepository,
+  getDraftCooldownRepository,
   getDraftRunRepository,
   getEventRepository,
   getInvitationRepository,
@@ -122,6 +123,7 @@ export async function draftScheduleAction(
       orgs: getOrgRepository(),
       availability: getAvailabilityRepository(),
       drafts: getDraftRunRepository(),
+      cooldowns: getDraftCooldownRepository(),
       agent: getDraftAgent(),
       invitations: getInvitationRepository(),
       now: () => new Date(),

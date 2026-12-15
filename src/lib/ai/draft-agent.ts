@@ -24,6 +24,8 @@ export type DraftAgentResult = {
 
 /** Proposes assignments. Its output is untrusted: the caller always runs validateDraft on it. */
 export interface DraftAgent {
+  /** True when each draft calls the paid Claude API; the service then applies the cooldown. */
+  readonly usesApi: boolean;
   draft(input: DraftAgentInput): Promise<DraftAgentResult>;
 }
 

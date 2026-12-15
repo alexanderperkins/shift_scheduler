@@ -198,6 +198,7 @@ export function createClaudeDraftAgent(
   { maxTurns = 12 }: ClaudeDraftAgentOptions = {},
 ): DraftAgent {
   return {
+    usesApi: true,
     async draft(input): Promise<DraftAgentResult> {
       const messages: Anthropic.Beta.BetaMessageParam[] = [
         { role: "user", content: eventPrompt(input) },

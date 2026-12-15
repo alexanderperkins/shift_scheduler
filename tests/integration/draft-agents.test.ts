@@ -219,11 +219,22 @@ describe("Claude draft agent", () => {
   });
 });
 
+describe("Claude draft agent cost", () => {
+  it("says it calls the paid API, so the service applies the cooldown", () => {
+    expect(
+      createClaudeDraftAgent(async () => {
+        throw new Error("not called");
+      }).usesApi,
+    ).toBe(true);
+  });
+});
+
 describe("rule-based draft agent", () => {
   it("drafts without the API and reports model rule-based with zero tokens", async () => {
     const result = await ruleBasedDraftAgent.draft(INPUT);
 
     expect(result.model).toBe("rule-based");
+    expect(ruleBasedDraftAgent.usesApi).toBe(false);
     expect(result.inputTokens).toBe(0);
     expect(result.outputTokens).toBe(0);
     expect(result.proposed.map((p) => `${p.shiftId}:${p.volunteerId}`)).toEqual(["setup:vol-a"]);
