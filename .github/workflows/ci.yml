@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Job ids are the check names branch protection requires: lint, typecheck, test, audit.
+# e2e (Playwright) is not a required check yet.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -82,3 +83,29 @@ jobs:
       # npm audit reads package-lock.json only, so this job skips npm ci.
       - name: npm audit (high and critical)
         run: npm audit --audit-level=high
+
+  # Builds and starts the app on in-memory demo data (see playwright.config.ts). It needs no
+  # database and no repository secrets: the demo sign-in uses a dummy AUTH_SECRET.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,13 +1,27 @@
 import { describe, expect, it } from "vitest";
+import type { AttendanceRecord } from "@/lib/domain/attendance";
 import type { OrgEvent } from "@/lib/domain/event";
 import type { Shift } from "@/lib/domain/shift";
-import { volunteerShiftRows } from "@/lib/volunteer/volunteer-shift-rows";
+import { myUpcomingShifts, volunteerShiftRows } from "@/lib/volunteer/volunteer-shift-rows";
 
 const ME = "vol-a";
 const NOW = "2026-12-05T12:00:00.000Z";
 const events: OrgEvent[] = [
   { id: "fair", orgId: "org-1", name: "Spring Fair", category: "COMMUNITY", address: null },
 ];
+const PAST_END = "2026-12-05T10:00:00.000Z";
+
+function attendance(id: string, overrides: Partial<AttendanceRecord> = {}): AttendanceRecord {
+  return {
+    id,
+    volunteerId: ME,
+    shiftId: "s1",
+    checkIn: "2026-12-05T08:00:00.000Z",
+    checkOut: PAST_END,
+    confirmed: true,
+    ...overrides,
+  };
+}
 
 function makeShift(id: string, start: string, overrides: Partial<Shift> = {}): Shift {
   return {
@@ -39,6 +53,7 @@ describe("volunteerShiftRows", () => {
       {
         shiftId: "mine",
         eventName: "Spring Fair",
+        address: null,
         start: "2026-12-05T11:00:00.000Z",
         end: "2026-12-05T20:00:00.000Z",
         spotsLeft: 2,
@@ -46,10 +61,12 @@ describe("volunteerShiftRows", () => {
         started: true,
         cancelled: false,
         ended: false,
+        hours: null,
       },
       {
         shiftId: "open",
         eventName: "Spring Fair",
+        address: null,
         start: "2026-12-05T13:00:00.000Z",
         end: "2026-12-05T20:00:00.000Z",
         spotsLeft: 2,
@@ -57,6 +74,7 @@ describe("volunteerShiftRows", () => {
         started: false,
         cancelled: false,
         ended: false,
+        hours: null,
       },
     ]);
   });
@@ -194,5 +212,122 @@ describe("volunteerShiftRows", () => {
 
     expect(rows[0]).not.toHaveProperty("assignedVolunteerIds");
     expect(JSON.stringify(rows)).not.toContain("vol-secret");
+  });
+
+  it("carries the event's address", () => {
+    const withAddress: OrgEvent[] = [{ ...events[0], address: "360 Huntington Ave" }];
+
+    const [row] = volunteerShiftRows(
+      [makeShift("s1", "2026-12-05T13:00:00.000Z")],
+      withAddress,
+      ME,
+      NOW,
+    );
+
+    expect(row.address).toBe("360 Huntington Ave");
+  });
+
+  it.each([
+    ["confirmed", [attendance("r1")]],
+    ["pending", [attendance("r1", { confirmed: false })]],
+    ["not-checked-in", []],
+  ] as const)(
+    "gives my ended shift an hours status of %s from my attendance",
+    (status, records) => {
+      const [row] = volunteerShiftRows(
+        [
+          makeShift("s1", "2026-12-05T08:00:00.000Z", {
+            end: PAST_END,
+            assignedVolunteerIds: [ME],
+          }),
+        ],
+        events,
+        ME,
+        NOW,
+        records,
+      );
+
+      expect(row.hours).toBe(status);
+    },
+  );
+
+  it("gives no hours status to a shift that hasn't ended, even with a confirmed record", () => {
+    const [row] = volunteerShiftRows(
+      [makeShift("s1", "2026-12-05T11:00:00.000Z", { assignedVolunteerIds: [ME] })],
+      events,
+      ME,
+      NOW,
+      [attendance("r1")],
+    );
+
+    expect(row.hours).toBeNull();
+  });
+
+  it("does not let another volunteer's attendance set my hours or leave the function", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("s1", "2026-12-05T08:00:00.000Z", {
+          end: PAST_END,
+          assignedVolunteerIds: [ME, "vol-secret"],
+        }),
+      ],
+      events,
+      ME,
+      NOW,
+      [attendance("att-secret", { volunteerId: "vol-secret" })],
+    );
+
+    expect(rows[0].hours).toBe("not-checked-in");
+    expect(JSON.stringify(rows)).not.toContain("vol-secret");
+    expect(JSON.stringify(rows)).not.toContain("att-secret");
+  });
+});
+
+describe("myUpcomingShifts", () => {
+  it("keeps only my shifts that haven't ended, soonest first, including one in progress", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("later", "2026-12-05T15:00:00.000Z", { assignedVolunteerIds: [ME] }),
+        makeShift("open", "2026-12-05T13:00:00.000Z", { assignedVolunteerIds: ["vol-b"] }),
+        makeShift("ended", "2026-12-05T08:00:00.000Z", {
+          end: PAST_END,
+          assignedVolunteerIds: [ME],
+        }),
+        makeShift("in-progress", "2026-12-05T11:00:00.000Z", { assignedVolunteerIds: [ME] }),
+        makeShift("soon", "2026-12-05T13:00:00.000Z", { assignedVolunteerIds: [ME] }),
+      ],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(myUpcomingShifts(rows).map((r) => r.shiftId)).toEqual(["in-progress", "soon", "later"]);
+  });
+
+  it("keeps a cancelled shift of mine that hasn't ended, so I see it was called off", () => {
+    const rows = volunteerShiftRows(
+      [
+        makeShift("called-off", "2026-12-05T13:00:00.000Z", {
+          cancelled: true,
+          assignedVolunteerIds: [ME],
+        }),
+      ],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(myUpcomingShifts(rows)).toEqual([expect.objectContaining({ cancelled: true })]);
+  });
+
+  it("is empty when I'm on no upcoming shift", () => {
+    const rows = volunteerShiftRows(
+      [makeShift("open", "2026-12-05T13:00:00.000Z")],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(myUpcomingShifts(rows)).toEqual([]);
   });
 });

@@ -3,9 +3,18 @@ import type { JSX } from "react";
 import { LocalTime } from "@/app/organizer/_components/local-time";
 import { SignupControl } from "@/app/volunteer/shifts/signup-control";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import type { HoursStatus } from "@/lib/domain/hours-status";
 import { volunteerOrgIds } from "@/lib/domain/permissions";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
-import { volunteerShiftRows, type VolunteerShiftRow } from "@/lib/volunteer/volunteer-shift-rows";
+import {
+  getAttendanceRepository,
+  getEventRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
+import {
+  myUpcomingShifts,
+  volunteerShiftRows,
+  type VolunteerShiftRow,
+} from "@/lib/volunteer/volunteer-shift-rows";
 
 // Read on every request so spots left and the user's own signups are current.
 export const dynamic = "force-dynamic";
@@ -35,9 +44,82 @@ function Badge({ tone, children }: { tone: "mine" | "cancelled"; children: strin
   return <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${colors}`}>{children}</span>;
 }
 
+const HOURS_BADGES: Readonly<Record<HoursStatus, { label: string; colors: string }>> = {
+  confirmed: {
+    label: "Confirmed",
+    colors: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  },
+  pending: {
+    label: "Pending",
+    colors: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  },
+  "not-checked-in": {
+    label: "Not checked in",
+    colors: "bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+  },
+};
+
+function HoursBadge({ status }: { status: HoursStatus }) {
+  const { label, colors } = HOURS_BADGES[status];
+  return (
+    <span data-hours={status} className={`rounded px-1.5 py-0.5 text-xs ${colors}`}>
+      {label}
+    </span>
+  );
+}
+
+const addressText = (address: string | null) => address ?? "No address";
+
+/** My upcoming shifts, at the top of the page. Read-only: Sign up / Withdraw stay in the table below. */
+function MyShifts({ rows }: { rows: readonly VolunteerShiftRow[] }) {
+  return (
+    <section data-section="my-shifts" className="mb-10">
+      <h2 className="mb-3 text-lg font-semibold">My shifts</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          You have no upcoming shifts. Sign up for one below.
+        </p>
+      ) : (
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-zinc-200 dark:border-zinc-800">
+            <tr>
+              <th className="py-2 pr-4">Event</th>
+              <th className="py-2 pr-4">Day</th>
+              <th className="py-2 pr-4">Time</th>
+              <th className="py-2">Address</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.shiftId}
+                data-my-shift-id={row.shiftId}
+                className="border-b border-zinc-100 align-top dark:border-zinc-900"
+              >
+                <td className="py-2 pr-4">
+                  {row.eventName}
+                  {row.cancelled && <Badge tone="cancelled">Cancelled</Badge>}
+                </td>
+                <td className="py-2 pr-4">
+                  <LocalTime start={row.start} end={row.end} show="day" />
+                </td>
+                <td className="py-2 pr-4">
+                  <LocalTime start={row.start} end={row.end} show="time" />
+                </td>
+                <td className="py-2">{addressText(row.address)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 /**
  * One table of shift rows. Upcoming rows get a spots column and the Sign up / Withdraw control; a cancelled
- * shift needs no action (cancelled shifts never block a signup), and ended rows are history only.
+ * shift needs no action (cancelled shifts never block a signup). Ended rows are history only, with the
+ * address and the volunteer's hours status.
  */
 function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; actions: boolean }) {
   return (
@@ -47,10 +129,15 @@ function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; act
           <th className="py-2 pr-4">Event</th>
           <th className="py-2 pr-4">Day</th>
           <th className="py-2 pr-4">Time</th>
-          {actions && (
+          {actions ? (
             <>
               <th className="py-2 pr-4">Spots</th>
               <th className="py-2"></th>
+            </>
+          ) : (
+            <>
+              <th className="py-2 pr-4">Address</th>
+              <th className="py-2">Hours</th>
             </>
           )}
         </tr>
@@ -76,7 +163,7 @@ function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; act
             <td className="py-2 pr-4">
               <LocalTime start={row.start} end={row.end} show="time" />
             </td>
-            {actions && (
+            {actions ? (
               <>
                 <td className="py-2 pr-4">{row.cancelled ? "—" : spots(row.spotsLeft)}</td>
                 <td className="py-2">
@@ -89,6 +176,11 @@ function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; act
                     />
                   )}
                 </td>
+              </>
+            ) : (
+              <>
+                <td className="py-2 pr-4">{addressText(row.address)}</td>
+                <td className="py-2">{row.hours && <HoursBadge status={row.hours} />}</td>
               </>
             )}
           </tr>
@@ -112,13 +204,16 @@ export default async function VolunteerShiftsPage(): Promise<JSX.Element> {
     const shifts = (
       await Promise.all(events.map((event) => getShiftRepository().listByEvent(event.id)))
     ).flat();
-    const rows = volunteerShiftRows(shifts, events, user.id, new Date().toISOString());
+    // Always the signed-in user's own records, never an id from the request.
+    const attendance = await getAttendanceRepository().listByVolunteer(user.id);
+    const rows = volunteerShiftRows(shifts, events, user.id, new Date().toISOString(), attendance);
 
     const upcoming = rows.filter((row) => !row.ended);
     const ended = rows.filter((row) => row.ended);
 
     body = (
       <>
+        <MyShifts rows={myUpcomingShifts(rows)} />
         <ShiftTable rows={upcoming} actions />
         {ended.length > 0 && (
           <details className="mt-8">
