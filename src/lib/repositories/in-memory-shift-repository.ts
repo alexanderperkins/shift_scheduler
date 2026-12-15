@@ -71,7 +71,7 @@ export function createInMemoryShiftRepository(
       return check;
     },
     async withdraw(shiftId, volunteerId, now) {
-      const check = checkWithdraw(shifts.get(shiftId) ?? null, volunteerId, now);
+      const check = checkWithdraw(shifts.get(shiftId) ?? null, volunteerId, now, false);
       if (check.allowed) {
         replace(shiftId, (shift) => ({
           ...shift,

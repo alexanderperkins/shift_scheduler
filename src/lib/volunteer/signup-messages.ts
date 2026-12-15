@@ -9,6 +9,7 @@ const BLOCKED: Readonly<Record<BlockReason, string>> = {
   "shift-started": "This shift has already started.",
   "already-assigned": "You're already signed up for this shift.",
   "not-assigned": "You aren't signed up for this shift.",
+  "checked-in": "You've checked in, so you can't withdraw from this shift.",
 };
 
 /** The text shown after a sign-up or withdraw attempt, or null before the first one. */

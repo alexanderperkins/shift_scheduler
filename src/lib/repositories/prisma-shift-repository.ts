@@ -159,7 +159,7 @@ export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository
           return { allowed: false, reason: "unknown-shift" } as const;
         }
         const row = await tx.shift.findUnique({ where: { id: shiftId }, include });
-        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now);
+        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now, false);
         if (check.allowed) {
           await tx.shiftAssignment.delete({
             where: { shiftId_userId: { shiftId, userId: volunteerId } },

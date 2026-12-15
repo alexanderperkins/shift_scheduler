@@ -1,6 +1,6 @@
 import type { Shift } from "@/lib/domain/shift";
 
-export type WithdrawBlockReason = "unknown-shift" | "not-assigned" | "shift-started";
+export type WithdrawBlockReason = "unknown-shift" | "not-assigned" | "shift-started" | "checked-in";
 
 export type WithdrawCheck =
   { readonly allowed: true } | { readonly allowed: false; readonly reason: WithdrawBlockReason };
@@ -13,6 +13,7 @@ export function checkWithdraw(
   shift: Shift | null,
   volunteerId: string,
   now: string,
+  _hasCheckedIn: boolean,
 ): WithdrawCheck {
   if (!shift) return { allowed: false, reason: "unknown-shift" };
   if (!shift.assignedVolunteerIds.includes(volunteerId)) {

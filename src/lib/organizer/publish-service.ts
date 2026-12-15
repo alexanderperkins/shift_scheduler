@@ -57,7 +57,7 @@ export type InviteResult =
 
 export type RemoveResult =
   | { readonly status: "removed" }
-  | { readonly status: "blocked"; readonly reason: "not-assigned" | "shift-started" }
+  | { readonly status: "blocked"; readonly reason: "not-assigned" | "shift-started" | "checked-in" }
   | Denied;
 
 export type EventInvitationsResult =

@@ -22,11 +22,11 @@ function makeShift(volunteerIds: readonly string[], overrides: Partial<Shift> = 
 
 describe("checkWithdraw", () => {
   it("allows withdrawing from a shift they are on that hasn't started", () => {
-    expect(checkWithdraw(makeShift([VOL, "vol-b"]), VOL, BEFORE)).toEqual({ allowed: true });
+    expect(checkWithdraw(makeShift([VOL, "vol-b"]), VOL, BEFORE, false)).toEqual({ allowed: true });
   });
 
   it("allows withdrawing one millisecond before the shift starts", () => {
-    expect(checkWithdraw(makeShift([VOL]), VOL, "2026-12-05T12:59:59.999Z")).toEqual({
+    expect(checkWithdraw(makeShift([VOL]), VOL, "2026-12-05T12:59:59.999Z", false)).toEqual({
       allowed: true,
     });
   });
@@ -36,33 +36,50 @@ describe("checkWithdraw", () => {
     ["during the shift", "2026-12-05T14:00:00.000Z"],
     ["after the shift ended", "2026-12-05T16:00:00.000Z"],
   ])("blocks withdrawing %s", (_label, now) => {
-    expect(checkWithdraw(makeShift([VOL]), VOL, now)).toEqual({
+    expect(checkWithdraw(makeShift([VOL]), VOL, now, false)).toEqual({
       allowed: false,
       reason: "shift-started",
     });
   });
 
   it("blocks withdrawing when the volunteer is not on the shift", () => {
-    expect(checkWithdraw(makeShift(["vol-b"]), VOL, BEFORE)).toEqual({
+    expect(checkWithdraw(makeShift(["vol-b"]), VOL, BEFORE, false)).toEqual({
       allowed: false,
       reason: "not-assigned",
     });
   });
 
   it("blocks withdrawing from a shift that does not exist", () => {
-    expect(checkWithdraw(null, VOL, BEFORE)).toEqual({ allowed: false, reason: "unknown-shift" });
+    expect(checkWithdraw(null, VOL, BEFORE, false)).toEqual({
+      allowed: false,
+      reason: "unknown-shift",
+    });
   });
 
   it("allows withdrawing from a cancelled shift that hasn't started", () => {
-    expect(checkWithdraw(makeShift([VOL], { cancelled: true }), VOL, BEFORE)).toEqual({
+    expect(checkWithdraw(makeShift([VOL], { cancelled: true }), VOL, BEFORE, false)).toEqual({
       allowed: true,
     });
   });
 
   it("reports not-assigned before shift-started", () => {
-    expect(checkWithdraw(makeShift(["vol-b"]), VOL, START)).toEqual({
+    expect(checkWithdraw(makeShift(["vol-b"]), VOL, START, false)).toEqual({
       allowed: false,
       reason: "not-assigned",
+    });
+  });
+
+  it("blocks withdrawing after checking in, even before the shift starts", () => {
+    expect(checkWithdraw(makeShift([VOL]), VOL, BEFORE, true)).toEqual({
+      allowed: false,
+      reason: "checked-in",
+    });
+  });
+
+  it("reports shift-started before checked-in once the shift has started", () => {
+    expect(checkWithdraw(makeShift([VOL]), VOL, START, true)).toEqual({
+      allowed: false,
+      reason: "shift-started",
     });
   });
 
@@ -72,7 +89,7 @@ describe("checkWithdraw", () => {
     Object.freeze(shift);
     const snapshot = structuredClone(shift);
 
-    checkWithdraw(shift, VOL, BEFORE);
+    checkWithdraw(shift, VOL, BEFORE, false);
 
     expect(shift).toEqual(snapshot);
   });
