@@ -30,6 +30,7 @@ import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-
 import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { CHECK_IN_DEMO_EVENT, checkInDemoAt } from "@/lib/repositories/seed-check-in-demo";
 import { seedAttendance } from "@/lib/repositories/seed-attendance";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
 import { DRAFT_DEMO_ORG, draftDemoAt, draftDemoEvents } from "@/lib/repositories/seed-draft-demo";
@@ -73,7 +74,11 @@ export function getShiftRepository(): ShiftRepository {
   cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
     : createInMemoryShiftRepository(
-        [...seedShifts, ...draftDemoAt(new Date().toISOString()).shifts],
+        [
+          ...seedShifts,
+          ...draftDemoAt(new Date().toISOString()).shifts,
+          ...checkInDemoAt(new Date().toISOString()).shifts,
+        ],
         {
           hasCheckedIn: (shiftId, volunteerId) =>
             inMemoryAttendance().hasRecord(shiftId, volunteerId),
@@ -112,7 +117,7 @@ export function getOrgRepository(): OrgRepository {
 export function getEventRepository(): EventRepository {
   cache.eventRepository ??= process.env.DATABASE_URL
     ? createPrismaEventRepository(getPrismaClient())
-    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents]);
+    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents, CHECK_IN_DEMO_EVENT]);
   return cache.eventRepository;
 }
 
@@ -129,9 +134,12 @@ export function getAvailabilityRepository(): AvailabilityRepository {
 
 /** Without a database, attendance lives in one in-memory store that the shift repository's withdraw also reads. */
 function inMemoryAttendance(): InMemoryAttendanceRepository {
-  cache.inMemoryAttendanceRepository ??= createInMemoryAttendanceRepository(seedAttendance, {
-    getShift: (id) => getShiftRepository().get(id),
-  });
+  cache.inMemoryAttendanceRepository ??= createInMemoryAttendanceRepository(
+    [...seedAttendance, ...checkInDemoAt(new Date().toISOString()).attendance],
+    {
+      getShift: (id) => getShiftRepository().get(id),
+    },
+  );
   return cache.inMemoryAttendanceRepository;
 }
 

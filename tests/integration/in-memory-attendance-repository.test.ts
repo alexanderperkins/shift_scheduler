@@ -80,13 +80,20 @@ describe("getAttendanceRepository", () => {
     vi.unstubAllEnvs();
   });
 
-  it("serves the seed attendance without a database", async () => {
+  it("serves the seed attendance plus the check-in demo record without a database", async () => {
     vi.stubEnv("DATABASE_URL", "");
     delete cache.attendanceRepository;
+    delete (globalThis as Record<string, unknown>).inMemoryAttendanceRepository;
 
-    expect(await getAttendanceRepository().listByVolunteer("vol-ana")).toEqual(
-      seedAttendance.filter((r) => r.volunteerId === "vol-ana"),
+    const ids = (await getAttendanceRepository().listByVolunteer("vol-ana")).map((r) => r.id);
+
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        ...seedAttendance.filter((r) => r.volunteerId === "vol-ana").map((r) => r.id),
+        "att-check-in-earlier",
+      ]),
     );
+    expect(ids).toHaveLength(3);
   });
 
   it("checks in on the app's shift repository, and then that volunteer can't withdraw", async () => {
