@@ -36,6 +36,12 @@ describe("draftResultMessage", () => {
     );
     expect(draftResultMessage({ status: "forbidden" })).toMatch(/Only organizers/);
     expect(draftResultMessage({ status: "not-found" })).toBe("This event no longer exists.");
+    expect(draftResultMessage({ status: "cooling-down", retryAfterSeconds: 45 })).toBe(
+      "A draft was just made for this event. Try again in 45 seconds.",
+    );
+    expect(draftResultMessage({ status: "cooling-down", retryAfterSeconds: 1 })).toBe(
+      "A draft was just made for this event. Try again in 1 second.",
+    );
   });
 
   it("has a label for every rejection reason", () => {

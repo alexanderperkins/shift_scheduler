@@ -120,6 +120,33 @@ describe("draftSchedule", () => {
     expect(input?.shifts.map((s) => s.id).sort()).toEqual(["fair-booth", "packing", "sorting"]);
   });
 
+  it("refuses a second Claude draft of the event within a minute, without calling Claude", async () => {
+    const { agent, seen } = fakeAgent();
+    const deps = makeDeps(organizer(), agent);
+    await draftSchedule(deps, "food-drive");
+
+    expect(
+      await draftSchedule({ ...deps, now: () => new Date(NOW.getTime() + 15_000) }, "food-drive"),
+    ).toEqual({
+      status: "cooling-down",
+      retryAfterSeconds: 45,
+    });
+    expect(seen).toHaveLength(1);
+    expect(
+      (await draftSchedule({ ...deps, now: () => new Date(NOW.getTime() + 60_000) }, "food-drive"))
+        .status,
+    ).toBe("saved");
+  });
+
+  it("checks the role before the cooldown", async () => {
+    const deps = makeDeps(organizer());
+    await draftSchedule(deps, "food-drive");
+
+    expect(await draftSchedule({ ...deps, user: volunteer() }, "food-drive")).toEqual({
+      status: "forbidden",
+    });
+  });
+
   it("never signs anyone up: shifts are unchanged after a draft", async () => {
     const deps = makeDeps(orgAdmin());
     const before = await deps.shifts.listAll();
