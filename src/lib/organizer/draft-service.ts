@@ -1,12 +1,18 @@
 import { DraftAgentError, type DraftAgent, type DraftAgentInput } from "@/lib/ai/draft-agent";
-import { validateDraft } from "@/lib/domain/draft";
+import {
+  planInvitations,
+  withPendingInvitations,
+  type ShiftInvitation,
+} from "@/lib/domain/invitation";
 import type { OrgEvent } from "@/lib/domain/event";
+import type { Shift } from "@/lib/domain/shift";
 import type { DraftRun } from "@/lib/domain/draft-run";
 import { canManageEvents, type CurrentUser } from "@/lib/domain/permissions";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 import type { DraftCooldownRepository } from "@/lib/repositories/draft-cooldown-repository";
 import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 import type { EventRepository } from "@/lib/repositories/event-repository";
+import type { InvitationRepository } from "@/lib/repositories/invitation-repository";
 import type { OrgRepository } from "@/lib/repositories/org-repository";
 import type { ShiftRepository } from "@/lib/repositories/shift-repository";
 import type { UserRepository } from "@/lib/repositories/user-repository";
@@ -22,6 +28,8 @@ export type DraftDeps = {
   readonly drafts: DraftRunRepository;
   readonly cooldowns: DraftCooldownRepository;
   readonly agent: DraftAgent;
+  /** Pending invitations hold a spot (#17), so the drafter sees them as taken. */
+  readonly invitations: Pick<InvitationRepository, "listPending">;
   readonly now: () => Date;
 };
 
@@ -58,24 +66,34 @@ function isDenied(value: Authorized | Denied): value is Denied {
 }
 
 /** Everything the drafter sees, loaded on the server and scoped to the event's org. */
-async function loadDraftInput(deps: DraftDeps, event: OrgEvent): Promise<DraftAgentInput | null> {
-  const [shifts, volunteerIds, members, windows] = await Promise.all([
+async function loadDraftInput(
+  deps: DraftDeps,
+  event: OrgEvent,
+): Promise<{
+  input: DraftAgentInput;
+  invitations: readonly ShiftInvitation[];
+  shifts: readonly Shift[];
+} | null> {
+  const [shifts, invitations, volunteerIds, members, windows] = await Promise.all([
     deps.shifts.listAll(),
+    deps.invitations.listPending(),
     deps.users.listVolunteerIds(event.orgId),
     deps.orgs.listMembers(event.orgId),
     listOrgAvailability(deps, event.orgId),
   ]);
   if (windows.status !== "ok") return null;
   const names = new Map(members.map((m) => [m.userId, m.name]));
-  return {
+  const input: DraftAgentInput = {
     eventId: event.id,
     eventName: event.name,
-    shifts,
+    // The drafter sees pending invitees as on their shifts, so it doesn't offer their spots again.
+    shifts: withPendingInvitations(shifts, invitations),
     availability: windows.windows,
     volunteerIds,
     volunteers: volunteerIds.map((id) => ({ id, name: names.get(id) ?? id })),
     now: deps.now().toISOString(),
   };
+  return { input, invitations, shifts };
 }
 
 /**
@@ -95,8 +113,9 @@ export async function draftSchedule(
     if (!claim.claimed)
       return { status: "cooling-down", retryAfterSeconds: claim.retryAfterSeconds };
   }
-  const input = await loadDraftInput(deps, event);
-  if (!input) return { status: "forbidden" };
+  const loaded = await loadDraftInput(deps, event);
+  if (!loaded) return { status: "forbidden" };
+  const { input } = loaded;
 
   let result: Awaited<ReturnType<DraftAgent["draft"]>>;
   try {
@@ -106,7 +125,12 @@ export async function draftSchedule(
     throw error;
   }
   // The drafter's output is untrusted: only what passes the manual sign-up rules is accepted.
-  const { accepted, rejected } = validateDraft({ ...input, proposed: result.proposed });
+  const { accepted, rejected } = planInvitations({
+    ...input,
+    shifts: loaded.shifts,
+    invitations: loaded.invitations,
+    proposed: result.proposed,
+  });
   const run = await deps.drafts.create({
     eventId: event.id,
     createdById: user.id,

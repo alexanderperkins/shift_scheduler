@@ -47,3 +47,9 @@ export function orgJoinPath(orgId: string, token: string): string {
 
 /** Open shifts a volunteer can sign up for or withdraw from (#14). */
 export const VOLUNTEER_SHIFTS_PATH = "/volunteer/shifts";
+
+/** The signed-in user's invitations and notices: where the bell links (#17). */
+export const NOTIFICATIONS_PATH = "/notifications";
+
+/** JSON `{ count }` for the bell (#17). */
+export const NOTIFICATIONS_COUNT_PATH = "/api/notifications/count";

@@ -13,7 +13,12 @@ export type ProposedAssignment = {
  * Why a proposed assignment was rejected: the manual signup rules, plus availability, plus
  * "not-volunteer" for anyone who is not a volunteer of the event's org.
  */
-export type DraftRejectionReason = SignupBlockReason | "not-volunteer" | "not-available";
+export type DraftRejectionReason =
+  | SignupBlockReason
+  | "not-volunteer"
+  | "not-available"
+  /** Set by planInvitations (#17): their invitation to this shift is still open. */
+  | "already-invited";
 
 const REJECTION_REASONS: Record<DraftRejectionReason, true> = {
   "unknown-shift": true,
@@ -24,9 +29,10 @@ const REJECTION_REASONS: Record<DraftRejectionReason, true> = {
   overlap: true,
   "not-volunteer": true,
   "not-available": true,
+  "already-invited": true,
 };
 
-/** True for a reason validateDraft can give; used to check rejections read back from storage. */
+/** True for a reason validateDraft or planInvitations can give; checks rejections read back from storage. */
 export function isDraftRejectionReason(value: string): value is DraftRejectionReason {
   return Object.hasOwn(REJECTION_REASONS, value);
 }

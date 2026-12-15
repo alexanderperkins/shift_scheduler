@@ -7,6 +7,9 @@ import type { EventRepository } from "@/lib/repositories/event-repository";
 import { createInMemoryDraftCooldownRepository } from "@/lib/repositories/in-memory-draft-cooldown-repository";
 import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-draft-run-repository";
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
+import { createInMemoryInvitationRepository } from "@/lib/repositories/in-memory-invitation-repository";
+import type { InvitationRepository } from "@/lib/repositories/invitation-repository";
+import { createPrismaInvitationRepository } from "@/lib/repositories/prisma-invitation-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
 import { createPrismaDraftCooldownRepository } from "@/lib/repositories/prisma-draft-cooldown-repository";
@@ -34,6 +37,7 @@ import type { UserRepository } from "@/lib/repositories/user-repository";
 export type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
 export type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
 export type { EventRepository } from "@/lib/repositories/event-repository";
+export type { InvitationRepository } from "@/lib/repositories/invitation-repository";
 export type { OrgRepository } from "@/lib/repositories/org-repository";
 export type { ShiftRepository } from "@/lib/repositories/shift-repository";
 export type { UserRepository } from "@/lib/repositories/user-repository";
@@ -44,6 +48,7 @@ const cache = globalThis as unknown as {
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
   draftRunRepository?: DraftRunRepository;
+  invitationRepository?: InvitationRepository;
   draftCooldownRepository?: DraftCooldownRepository;
   userRepository?: UserRepository;
   orgRepository?: OrgRepository;
@@ -115,6 +120,22 @@ export function getDraftRunRepository(): DraftRunRepository {
     ? createPrismaDraftRunRepository(getPrismaClient())
     : createInMemoryDraftRunRepository();
   return cache.draftRunRepository;
+}
+
+/**
+ * The app's invitation repository (issue #17), chosen the same way as the shift repository.
+ * In memory it writes assignments through the app's shift repository and publishes through its
+ * event repository, so all three stay in step.
+ */
+export function getInvitationRepository(): InvitationRepository {
+  cache.invitationRepository ??= process.env.DATABASE_URL
+    ? createPrismaInvitationRepository(getPrismaClient())
+    : createInMemoryInvitationRepository({
+        shifts: getShiftRepository(),
+        events: getEventRepository(),
+        drafts: getDraftRunRepository(),
+      });
+  return cache.invitationRepository;
 }
 
 /** When each event's last paid draft started (the draft cooldown), chosen the same way. */

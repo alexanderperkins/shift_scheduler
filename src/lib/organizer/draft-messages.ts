@@ -7,6 +7,7 @@ export const REJECTION_LABEL: Readonly<Record<DraftRejectionReason, string>> = {
   "shift-cancelled": "Shift is cancelled",
   "shift-started": "Shift has already started",
   "already-assigned": "Already on this shift",
+  "already-invited": "Already invited to this shift",
   "shift-full": "Shift is already full",
   overlap: "Overlaps another of their shifts",
   "not-volunteer": "Not a volunteer of this organization",

@@ -13,6 +13,8 @@ export type DraftRun = {
   readonly rejected: readonly RejectedAssignment[];
   /** ISO 8601 UTC. */
   readonly createdAt: string;
+  /** ISO 8601 UTC, set when the draft is published as invitations (#17). */
+  readonly publishedAt?: string | null;
 };
 
 export type NewDraftRun = Omit<DraftRun, "id">;

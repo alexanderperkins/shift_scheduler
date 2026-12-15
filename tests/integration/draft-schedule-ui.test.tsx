@@ -76,7 +76,7 @@ describe("schedule draft on the event page", () => {
     expect(html).toContain("Schedule draft");
     expect(html).toContain("Draft schedule");
     expect(html).toContain("Latest run by the rule-based drafter");
-    expect(html).toContain("Volunteers see nothing until you publish.");
+    expect(html).toContain("Volunteers see nothing until you publish; then each");
   });
 });
 

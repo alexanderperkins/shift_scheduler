@@ -39,5 +39,10 @@ export function createInMemoryEventRepository(
       events.set(id, next);
       return { ...next };
     },
+    async publish(id) {
+      const current = events.get(id);
+      if (!current) throw new Error(`Event ${id} not found`);
+      events.set(id, { ...current, status: "PUBLISHED" });
+    },
   };
 }

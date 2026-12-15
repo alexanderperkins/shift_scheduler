@@ -311,7 +311,7 @@ describe("validateDraft: org membership", () => {
 });
 
 describe("isDraftRejectionReason", () => {
-  it("accepts every reason validateDraft can give", () => {
+  it("accepts every reason a draft check can give", () => {
     for (const reason of [
       "unknown-shift",
       "shift-cancelled",
@@ -321,6 +321,7 @@ describe("isDraftRejectionReason", () => {
       "overlap",
       "not-volunteer",
       "not-available",
+      "already-invited",
     ]) {
       expect(isDraftRejectionReason(reason)).toBe(true);
     }

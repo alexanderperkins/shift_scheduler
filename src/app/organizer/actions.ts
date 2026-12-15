@@ -17,10 +17,24 @@ import { getDraftAgent } from "@/lib/ai/get-draft-agent";
 import { draftResultMessage } from "@/lib/organizer/draft-messages";
 import { draftSchedule } from "@/lib/organizer/draft-service";
 import {
+  editDraftMessage,
+  inviteMessage,
+  publishMessage,
+  removeMessage,
+} from "@/lib/organizer/publish-messages";
+import {
+  editDraft,
+  inviteVolunteer,
+  publishDraft,
+  removeVolunteer,
+  type PublishDeps,
+} from "@/lib/organizer/publish-service";
+import {
   getAvailabilityRepository,
   getDraftCooldownRepository,
   getDraftRunRepository,
   getEventRepository,
+  getInvitationRepository,
   getOrgRepository,
   getShiftRepository,
   getUserRepository,
@@ -111,10 +125,88 @@ export async function draftScheduleAction(
       drafts: getDraftRunRepository(),
       cooldowns: getDraftCooldownRepository(),
       agent: getDraftAgent(),
+      invitations: getInvitationRepository(),
       now: () => new Date(),
     },
     formData.get("eventId"),
   );
   if (result.status === "saved") revalidatePath("/organizer", "layout");
   return { ok: result.status === "saved", message: draftResultMessage(result) };
+}
+
+/** What a review, publish, invite or remove form shows after it runs (issue #17). */
+export type ActionState = DraftActionState;
+
+async function publishDeps(): Promise<PublishDeps> {
+  return {
+    user: await getCurrentUser(),
+    events: getEventRepository(),
+    shifts: getShiftRepository(),
+    users: getUserRepository(),
+    availability: getAvailabilityRepository(),
+    drafts: getDraftRunRepository(),
+    invitations: getInvitationRepository(),
+    now: () => new Date(),
+  };
+}
+
+/** Pages that show assignments, invitations or the bell, refreshed after a successful change. */
+function refreshAssignments(): void {
+  revalidatePath("/organizer", "layout");
+  revalidatePath("/volunteer", "layout");
+  revalidatePath("/notifications");
+  revalidatePath("/availability");
+  revalidatePath("/");
+}
+
+function stateFor(ok: boolean, message: string): ActionState {
+  if (ok) refreshAssignments();
+  return { ok, message };
+}
+
+/** Removes a proposal from the event's draft, or replaces its volunteer (`replaceWith`). */
+export async function editDraftAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await editDraft(await publishDeps(), {
+    eventId: formData.get("eventId"),
+    shiftId: formData.get("shiftId"),
+    volunteerId: formData.get("volunteerId"),
+    replaceWith: formData.get("replaceWith"),
+  });
+  return stateFor(result.status === "saved", editDraftMessage(result));
+}
+
+/** Publishes the event's draft as invitations and sets the event to PUBLISHED. */
+export async function publishDraftAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await publishDraft(await publishDeps(), formData.get("eventId"));
+  return stateFor(result.status === "published", publishMessage(result));
+}
+
+/** Invites one volunteer to a shift by hand. */
+export async function inviteVolunteerAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await inviteVolunteer(await publishDeps(), {
+    shiftId: formData.get("shiftId"),
+    volunteerId: formData.get("volunteerId"),
+  });
+  return stateFor(result.status === "invited", inviteMessage(result));
+}
+
+/** Takes a volunteer off a shift; they get a notice. */
+export async function removeVolunteerAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await removeVolunteer(await publishDeps(), {
+    shiftId: formData.get("shiftId"),
+    volunteerId: formData.get("volunteerId"),
+  });
+  return stateFor(result.status === "removed", removeMessage(result));
 }

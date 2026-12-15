@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { EventCategory, OrgEvent } from "@/lib/domain/event";
+import type { EventCategory, EventStatus, OrgEvent } from "@/lib/domain/event";
 import type { EventInput } from "@/lib/domain/event-input";
 import type { EventRepository } from "@/lib/repositories/event-repository";
 
@@ -12,6 +12,7 @@ export type EventRow = {
   address: string | null;
   description: string | null;
   link: string | null;
+  status: EventStatus;
 };
 
 const select = {
@@ -22,6 +23,7 @@ const select = {
   address: true,
   description: true,
   link: true,
+  status: true,
 } satisfies Prisma.EventSelect;
 
 const order = [{ name: "asc" }, { id: "asc" }] satisfies Prisma.EventOrderByWithRelationInput[];
@@ -44,6 +46,10 @@ export interface EventRowSource {
       data: EventInput;
       select: typeof select;
     }): Promise<EventRow>;
+    updateMany(args: {
+      where: { id: string };
+      data: { status: "PUBLISHED" };
+    }): Promise<{ count: number }>;
   };
 }
 
@@ -56,6 +62,7 @@ function toEvent(row: EventRow): OrgEvent {
     address: row.address,
     description: row.description,
     link: row.link,
+    status: row.status,
   };
 }
 
@@ -74,6 +81,9 @@ export function createPrismaEventRepository(db: EventRowSource): EventRepository
     },
     async update(id, input) {
       return toEvent(await db.event.update({ where: { id }, data: input, select }));
+    },
+    async publish(id) {
+      await db.event.updateMany({ where: { id }, data: { status: "PUBLISHED" } });
     },
   };
 }

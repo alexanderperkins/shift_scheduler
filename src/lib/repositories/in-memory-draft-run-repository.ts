@@ -14,6 +14,11 @@ export function createInMemoryDraftRunRepository({
   newId = () => crypto.randomUUID(),
 }: InMemoryOptions = {}): DraftRunRepository {
   const runs: DraftRun[] = [];
+  function change(id: string, patch: Partial<DraftRun>) {
+    const i = runs.findIndex((run) => run.id === id);
+    if (i < 0) throw new Error(`Draft run ${id} not found`);
+    runs[i] = { ...runs[i], ...structuredClone(patch) };
+  }
   return {
     async create(run) {
       const saved: DraftRun = { id: newId(), ...structuredClone(run) };
@@ -27,6 +32,15 @@ export function createInMemoryDraftRunRepository({
           (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || compareStrings(b.id, a.id),
         )[0];
       return newest ? copy(newest) : null;
+    },
+    async saveAccepted(id, accepted) {
+      change(id, { accepted });
+    },
+    async markPublished(id, at) {
+      const run = runs.find((r) => r.id === id);
+      if (!run || run.publishedAt) return false;
+      change(id, { publishedAt: at });
+      return true;
     },
   };
 }

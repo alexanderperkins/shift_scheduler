@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NotificationBell } from "@/app/_components/notification-bell";
 import { signOutAction } from "@/app/signin/actions";
 import { AVAILABILITY_PATH, HOME_PATH, VOLUNTEER_SHIFTS_PATH } from "@/lib/routes";
 
@@ -53,6 +54,7 @@ export function SiteNav({ userName }: SiteNavProps) {
           </Link>
         </div>
         <span className="flex items-center gap-3 text-sm text-[#44443f]">
+          <NotificationBell />
           <span className="hidden sm:inline">{userName}</span>
           <form action={signOutAction}>
             <button type="submit" className={linkClass}>

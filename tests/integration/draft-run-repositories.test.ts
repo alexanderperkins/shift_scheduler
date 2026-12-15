@@ -68,7 +68,7 @@ function rowFrom(run: NewDraftRun, id = "run-1"): DraftRunRow {
   };
 }
 
-function fakeSource(found: DraftRunRow | null) {
+function fakeSource(found: DraftRunRow | null, markedCount = 1) {
   const calls: { method: string; args: unknown }[] = [];
   const source: DraftRunRowSource = {
     draftRun: {
@@ -79,6 +79,14 @@ function fakeSource(found: DraftRunRow | null) {
       async findFirst(args) {
         calls.push({ method: "findFirst", args });
         return found;
+      },
+      async update(args) {
+        calls.push({ method: "update", args });
+        return {};
+      },
+      async updateMany(args) {
+        calls.push({ method: "updateMany", args });
+        return { count: markedCount };
       },
     },
   };
@@ -92,7 +100,7 @@ describe("Prisma DraftRunRepository", () => {
 
     const saved = await createPrismaDraftRunRepository(source).create(run);
 
-    expect(saved).toEqual({ id: "run-1", ...run });
+    expect(saved).toEqual({ id: "run-1", ...run, publishedAt: null });
     expect(calls[0]?.args).toMatchObject({
       data: { ...run, createdAt: new Date(run.createdAt) },
     });
@@ -105,6 +113,7 @@ describe("Prisma DraftRunRepository", () => {
     expect(await createPrismaDraftRunRepository(source).latestForEvent("evt-1")).toEqual({
       id: "run-1",
       ...run,
+      publishedAt: null,
     });
     expect(calls[0]?.args).toMatchObject({
       where: { eventId: "evt-1" },
@@ -130,6 +139,49 @@ describe("Prisma DraftRunRepository", () => {
 
     expect(run?.accepted).toEqual([{ shiftId: "s1", volunteerId: "vol-a", reason: "ok" }]);
     expect(run?.rejected).toEqual([]);
+  });
+
+  it("saves edited proposals and the publish time", async () => {
+    const { source, calls } = fakeSource(null);
+    const repo = createPrismaDraftRunRepository(source);
+
+    await repo.saveAccepted("run-1", [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }]);
+    const marked = await repo.markPublished("run-1", "2026-12-14T12:00:00.000Z");
+
+    expect(marked).toBe(true);
+    expect(calls.map((c) => c.args)).toEqual([
+      {
+        where: { id: "run-1" },
+        data: { accepted: [{ shiftId: "s1", volunteerId: "vol-b", reason: "picked" }] },
+      },
+      {
+        where: { id: "run-1", publishedAt: null },
+        data: { publishedAt: new Date("2026-12-14T12:00:00.000Z") },
+      },
+    ]);
+  });
+
+  it("reports a run that was already published", async () => {
+    const { source } = fakeSource(null, 0);
+
+    expect(
+      await createPrismaDraftRunRepository(source).markPublished(
+        "run-1",
+        "2026-12-14T12:00:00.000Z",
+      ),
+    ).toBe(false);
+  });
+
+  it("reads the publish time back", async () => {
+    const row = {
+      ...rowFrom(newRun("evt-1", "2026-12-14T10:00:00.000Z")),
+      publishedAt: new Date("2026-12-14T12:00:00.000Z"),
+    };
+    const { source } = fakeSource(row);
+
+    expect(
+      (await createPrismaDraftRunRepository(source).latestForEvent("evt-1"))?.publishedAt,
+    ).toBe("2026-12-14T12:00:00.000Z");
   });
 
   it("drops stored rejections whose reason is not a known rejection reason", async () => {
