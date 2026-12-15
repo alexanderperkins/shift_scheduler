@@ -56,3 +56,6 @@ export const NOTIFICATIONS_PATH = "/notifications";
 
 /** JSON `{ count }` for the bell (#17). */
 export const NOTIFICATIONS_COUNT_PATH = "/api/notifications/count";
+
+/** The signed-in volunteer's own confirmed hours as a CSV download (#18). */
+export const HOURS_CSV_PATH = "/volunteer/hours.csv";

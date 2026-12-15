@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import type { JSX } from "react";
+import { ActionForm } from "@/app/_components/action-form";
 import { LocalTime } from "@/app/organizer/_components/local-time";
+import { checkInAction, checkOutAction } from "@/app/volunteer/actions";
 import { SignupControl } from "@/app/volunteer/shifts/signup-control";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { HoursStatus } from "@/lib/domain/hours-status";
 import { volunteerOrgIds } from "@/lib/domain/permissions";
+import { confirmedServiceMinutes } from "@/lib/domain/service-hours";
 import {
   getAttendanceRepository,
   getEventRepository,
   getShiftRepository,
 } from "@/lib/repositories";
+import { HOURS_CSV_PATH } from "@/lib/routes";
 import {
   myUpcomingShifts,
   volunteerShiftRows,
@@ -70,6 +74,51 @@ function HoursBadge({ status }: { status: HoursStatus }) {
 
 const addressText = (address: string | null) => address ?? "No address";
 
+const attendanceButton =
+  "rounded-md border border-zinc-300 px-3 py-1 text-sm font-medium hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
+
+/** Check in or Check out for one of my shifts (issue #18). The server checks every rule again. */
+function AttendanceControl({ row }: { row: VolunteerShiftRow }) {
+  if (row.attendanceAction === "check-in") {
+    return (
+      <ActionForm
+        action={checkInAction}
+        hidden={{ shiftId: row.shiftId }}
+        submitLabel="Check in"
+        buttonClassName={attendanceButton}
+      />
+    );
+  }
+  if (row.attendanceAction === "check-out") {
+    return (
+      <ActionForm
+        action={checkOutAction}
+        hidden={{ shiftId: row.shiftId }}
+        submitLabel="Check out"
+        buttonClassName={attendanceButton}
+      />
+    );
+  }
+  return (
+    <span className="text-xs text-zinc-500">
+      {row.checkedIn ? "Checked out" : "Opens 15 min before start"}
+    </span>
+  );
+}
+
+/** Total confirmed hours and the CSV download of them. */
+function HoursSummary({ minutes }: { minutes: number }) {
+  const hours = Math.floor(minutes / 60);
+  return (
+    <p data-section="hours-summary" className="mb-8 text-sm text-zinc-600 dark:text-zinc-400">
+      {`Confirmed service hours: ${hours} h ${minutes % 60} min · `}
+      <a href={HOURS_CSV_PATH} download className="font-medium underline">
+        Download CSV
+      </a>
+    </p>
+  );
+}
+
 /** My upcoming shifts, at the top of the page. Read-only: Sign up / Withdraw stay in the table below. */
 function MyShifts({ rows }: { rows: readonly VolunteerShiftRow[] }) {
   return (
@@ -86,7 +135,8 @@ function MyShifts({ rows }: { rows: readonly VolunteerShiftRow[] }) {
               <th className="py-2 pr-4">Event</th>
               <th className="py-2 pr-4">Day</th>
               <th className="py-2 pr-4">Time</th>
-              <th className="py-2">Address</th>
+              <th className="py-2 pr-4">Address</th>
+              <th className="py-2">Attendance</th>
             </tr>
           </thead>
           <tbody>
@@ -106,7 +156,8 @@ function MyShifts({ rows }: { rows: readonly VolunteerShiftRow[] }) {
                 <td className="py-2 pr-4">
                   <LocalTime start={row.start} end={row.end} show="time" />
                 </td>
-                <td className="py-2">{addressText(row.address)}</td>
+                <td className="py-2 pr-4">{addressText(row.address)}</td>
+                <td className="py-2">{!row.cancelled && <AttendanceControl row={row} />}</td>
               </tr>
             ))}
           </tbody>
@@ -173,6 +224,7 @@ function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; act
                       mine={row.mine}
                       full={row.spotsLeft === 0}
                       started={row.started}
+                      checkedIn={row.checkedIn}
                     />
                   )}
                 </td>
@@ -180,7 +232,10 @@ function ShiftTable({ rows, actions }: { rows: readonly VolunteerShiftRow[]; act
             ) : (
               <>
                 <td className="py-2 pr-4">{addressText(row.address)}</td>
-                <td className="py-2">{row.hours && <HoursBadge status={row.hours} />}</td>
+                <td className="py-2">
+                  {row.hours && <HoursBadge status={row.hours} />}
+                  {row.attendanceAction === "check-out" && <AttendanceControl row={row} />}
+                </td>
               </>
             )}
           </tr>
@@ -214,6 +269,7 @@ export default async function VolunteerShiftsPage(): Promise<JSX.Element> {
     body = (
       <>
         <MyShifts rows={myUpcomingShifts(rows)} />
+        <HoursSummary minutes={confirmedServiceMinutes(user.id, attendance, shifts)} />
         <ShiftTable rows={upcoming} actions />
         {ended.length > 0 && (
           <details className="mt-8">

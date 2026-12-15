@@ -29,7 +29,10 @@ import {
   removeVolunteer,
   type PublishDeps,
 } from "@/lib/organizer/publish-service";
+import { confirmAttendance } from "@/lib/organizer/attendance-service";
+import { attendanceMessage } from "@/lib/volunteer/attendance-messages";
 import {
+  getAttendanceRepository,
   getAvailabilityRepository,
   getDraftCooldownRepository,
   getDraftRunRepository,
@@ -209,4 +212,23 @@ export async function removeVolunteerAction(
     volunteerId: formData.get("volunteerId"),
   });
   return stateFor(result.status === "removed", removeMessage(result));
+}
+
+/** Confirms a volunteer's checked-out hours (issue #18); the role check lives in attendance-service.ts. */
+export async function confirmAttendanceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await confirmAttendance(
+    {
+      user: await getCurrentUser(),
+      events: getEventRepository(),
+      shifts: getShiftRepository(),
+      attendance: getAttendanceRepository(),
+      now: () => new Date(),
+    },
+    formData.get("recordId"),
+  );
+  const { ok, message } = attendanceMessage(result);
+  return stateFor(ok, message);
 }

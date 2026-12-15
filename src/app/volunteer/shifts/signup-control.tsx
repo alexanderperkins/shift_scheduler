@@ -10,6 +10,8 @@ type SignupControlProps = {
   mine: boolean;
   full: boolean;
   started: boolean;
+  /** Checked in to this shift (issue #18): withdrawing is no longer allowed. */
+  checkedIn?: boolean;
 };
 
 type Result = SignupResult | WithdrawResult;
@@ -25,7 +27,13 @@ async function submit(_prev: Result | null, formData: FormData): Promise<Result>
  * Sign up or Withdraw for one shift. Disabled buttons are a convenience only: the server checks the
  * role and every signup rule again.
  */
-export function SignupControl({ shiftId, mine, full, started }: SignupControlProps) {
+export function SignupControl({
+  shiftId,
+  mine,
+  full,
+  started,
+  checkedIn = false,
+}: SignupControlProps) {
   const [result, action, pending] = useActionState(submit, null);
   const message = signupResultMessage(result);
 
@@ -35,7 +43,7 @@ export function SignupControl({ shiftId, mine, full, started }: SignupControlPro
       <input type="hidden" name="intent" value={mine ? "withdraw" : "signup"} />
       <button
         type="submit"
-        disabled={pending || started || (!mine && full)}
+        disabled={pending || started || (!mine && full) || (mine && checkedIn)}
         className="rounded-md border border-zinc-300 px-3 py-1 text-sm font-medium hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
       >
         {mine ? "Withdraw" : "Sign up"}
