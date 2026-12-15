@@ -98,6 +98,16 @@ describe("CI workflow", () => {
     expect(jobBlock(workflow, "audit")).toContain("npm audit --audit-level=high");
   });
 
+  it("installs Chromium and runs the Playwright tests in the e2e job", () => {
+    const job = jobBlock(workflow, "e2e");
+    expect(job).toContain("node-version-file: .nvmrc");
+    expect(job).toContain("npm ci");
+    const install = job.search(/npx playwright install (--with-deps )?chromium/);
+    expect(install).toBeGreaterThan(-1);
+    const run = job.indexOf("npm run test:e2e");
+    expect(run).toBeGreaterThan(install);
+  });
+
   it("uses the Node version from .nvmrc", () => {
     for (const id of ["lint", "typecheck", "test", "audit"]) {
       expect(jobBlock(workflow, id)).toContain("node-version-file: .nvmrc");
