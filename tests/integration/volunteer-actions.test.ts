@@ -81,3 +81,43 @@ describe("volunteer Server Actions", () => {
     expect(await withdrawAction(null, form())).toEqual({ status: "not-found" });
   });
 });
+
+describe("volunteer attendance Server Actions (#18)", () => {
+  it("checks the current volunteer in and out from form posts and refreshes the pages", async () => {
+    const { checkInAction, checkOutAction } = await import("@/app/volunteer/actions");
+    // vol-ben is on shift-info-booth (16:00–19:00 UTC on Apr 17, 2027) with no attendance record.
+    vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-ben"));
+    vi.setSystemTime(new Date("2027-04-17T15:50:00.000Z"));
+
+    expect(await checkInAction(null, form("shift-info-booth"))).toEqual({
+      ok: true,
+      message: "You're checked in.",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/volunteer", "layout");
+
+    revalidatePath.mockClear();
+    expect(await checkInAction(null, form("shift-info-booth"))).toEqual({
+      ok: false,
+      message: "You've already checked in to this shift.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+
+    vi.setSystemTime(new Date("2027-04-17T19:05:00.000Z"));
+    expect(await checkOutAction(null, form("shift-info-booth"))).toEqual({
+      ok: true,
+      message: "You're checked out. An organizer will confirm your hours.",
+    });
+  });
+
+  it("refuses an organizer and a missing shift id without refreshing", async () => {
+    const { checkInAction, checkOutAction } = await import("@/app/volunteer/actions");
+    vi.mocked(getCurrentUser).mockResolvedValue(organizer());
+
+    expect((await checkInAction(null, form("shift-info-booth")))?.ok).toBe(false);
+    expect(await checkOutAction(null, form()))?.toEqual({
+      ok: false,
+      message: "This shift no longer exists.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
