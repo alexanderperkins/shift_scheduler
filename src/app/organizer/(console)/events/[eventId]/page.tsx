@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConsoleFrame, loadConsoleEvents } from "@/app/organizer/_components/console-frame";
+import { AttendancePanel } from "@/app/organizer/_components/attendance-panel";
 import { DraftPanel } from "@/app/organizer/_components/draft-panel";
 import { VolunteersPanel } from "@/app/organizer/_components/volunteers-panel";
 import { EventHeader } from "@/app/organizer/_components/event-header";
@@ -14,7 +15,9 @@ import { staffingAfterDraft } from "@/lib/domain/invitation";
 import { canManageEvents } from "@/lib/domain/permissions";
 import { summarizeStaffing } from "@/lib/domain/staffing-summary";
 import { loadLatestDraft } from "@/lib/organizer/draft-service";
+import { listEventAttendance } from "@/lib/organizer/attendance-service";
 import {
+  getAttendanceRepository,
   getDraftRunRepository,
   getEventRepository,
   getInvitationRepository,
@@ -39,7 +42,7 @@ export default async function EventPage({ params, searchParams }: EventPageProps
   // Checked on the server against the org stored on the event, not anything the browser sent.
   if (!canManageEvents(user, event.orgId)) return <NoAccess />;
 
-  const [shifts, draft, members, navEvents, pending] = await Promise.all([
+  const [shifts, draft, members, navEvents, pending, attendance] = await Promise.all([
     getShiftRepository().listByEvent(event.id),
     loadLatestDraft(
       { user, events: getEventRepository(), drafts: getDraftRunRepository() },
@@ -48,6 +51,16 @@ export default async function EventPage({ params, searchParams }: EventPageProps
     getOrgRepository().listMembers(event.orgId),
     loadConsoleEvents(event.orgId),
     getInvitationRepository().listPending(),
+    listEventAttendance(
+      {
+        user,
+        events: getEventRepository(),
+        shifts: getShiftRepository(),
+        attendance: getAttendanceRepository(),
+        now: () => new Date(),
+      },
+      event.id,
+    ),
   ]);
   const run = draft.status === "ok" ? draft.run : null;
   const names = new Map(members.map((m) => [m.userId, m.name]));
@@ -107,6 +120,11 @@ export default async function EventPage({ params, searchParams }: EventPageProps
           invitations={invitations}
           names={names}
           volunteers={volunteers}
+        />
+        <AttendancePanel
+          shifts={shifts}
+          records={attendance.status === "ok" ? attendance.records : []}
+          names={names}
         />
         {formOpen && (
           <div className="max-w-xl">
