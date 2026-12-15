@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { managedOrgId } from "@/lib/domain/permissions";
+import { pickManagedOrgId } from "@/lib/domain/permissions";
 import {
   createEvent,
   createShift,
@@ -61,7 +61,7 @@ export async function saveEventAction(
   const fields = asFields(raw);
   const result =
     eventId === null
-      ? await createEvent(d, orgId ?? managedOrgId(d.user), fields)
+      ? await createEvent(d, pickManagedOrgId(d.user, orgId), fields)
       : await updateEvent(d, eventId, fields);
   return refreshOn(result);
 }

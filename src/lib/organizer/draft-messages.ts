@@ -25,6 +25,10 @@ export function draftResultMessage(result: DraftScheduleResult): string {
     }
     case "failed":
       return `${result.message} Nothing was saved. Try again.`;
+    case "cooling-down": {
+      const s = result.retryAfterSeconds;
+      return `A draft was just made for this event. Try again in ${s} second${s === 1 ? "" : "s"}.`;
+    }
     case "forbidden":
       return "Only organizers of this event's organization can draft its schedule.";
     case "not-found":

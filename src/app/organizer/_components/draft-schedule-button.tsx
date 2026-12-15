@@ -20,7 +20,7 @@ export function DraftScheduleButton({ eventId }: { eventId: string }) {
         role="status"
         className={`m-0 text-xs ${state && !state.ok ? "text-ops-err" : "text-ops-muted"}`}
       >
-        {pending ? "Claude is reading shifts and availability…" : (state?.message ?? "")}
+        {pending ? "Reading shifts and availability…" : (state?.message ?? "")}
       </p>
     </form>
   );
