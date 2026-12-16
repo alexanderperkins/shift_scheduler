@@ -1,0 +1,51 @@
+ ▐▛███▛█   Claude Code v2.1.347
+▝▜██████▀  Opus 5.5 · Claude Enterprise
+ ▝▝   ▝▝   ~\Downloads\CS6983\shift_scheduler
+
+
+❯ /review origin/main...origin/issue-16-ai-schedule-draft --post 38             
+  ⎿  Running in the background as @review
+
+● Agent "/review origin/main...origin/issue-16-ai-schedule…" finished · 4m 7s
+
+● The review of PR #38 (issue-16-ai-schedule-draft) is done and posted to the
+  PR: https://github.com/alexanderperkins/shift_scheduler/pull/38#issuecomment-7
+  718719908
+
+  Verdict: request changes. The feature works and access is checked on the
+  server, but some things need fixing before merge.
+
+  Checks: on the PR branch, tests passed (907 passed, 6 database-only tests
+  skipped), and typecheck and lint are clean. They ran in a temporary copy, so
+  your main checkout wasn't touched.
+
+  Major findings:
+  1. New dependency: package.json:27 adds @anthropic-ai/sdk. CLAUDE.md says to
+     ask before adding dependencies, and the PR doesn't record that anyone
+     approved it.
+  2. Shared model change: prisma/schema.prisma:163 adds draftRuns DraftRun[] to
+     Event. It adds no database column, but changes to shared models need both
+     partners to agree.
+  3. Missing edge-case tests: tests/unit/draft-validation.test.ts has no test
+     for a one-minute overlap or for a shift fully inside another. Both should
+     be rejected as overlap.
+  4. TDD gap: commit a1f6628 adds the draft button, panel and messages in the
+     same feat: commit as their tests, with no failing-test commit first. Every
+     other behavior has a failing-test commit before its code.
+
+  Minor findings:
+  - The rule for what counts as an open shift (not cancelled, not started, not
+    full) is in src/lib/ai/claude-draft-agent.ts:148 instead of src/lib/domain/.
+  - prisma-draft-run-repository.ts:71 reads rejection back from the database and
+    casts it without checking it against the allowed reasons.
+  - organizer-event-page.test.tsx:146 now checks less than before: it only
+    checks that no food-drive link appears, and no longer checks spring-fair.
+  - The demo shifts in seed-draft-demo.ts:64 have fixed January 2027 dates.
+    That's about a month from today; after those dates every proposal is
+    rejected because the shifts have started, so the demo stops working.
+
+  I can add the two missing overlap tests and move the open-shift rule into the
+  domain on that branch if you want. The partner sign-offs have to come from you
+  and your partner.
+
+✻ Cogitated for 55s · done 7:29 PM
