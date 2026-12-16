@@ -1,7 +1,10 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import type { AttendanceRepository } from "@/lib/repositories/attendance-repository";
 import type { AvailabilityRepository } from "@/lib/repositories/availability-repository";
-import { createInMemoryAttendanceRepository } from "@/lib/repositories/in-memory-attendance-repository";
+import {
+  createInMemoryAttendanceRepository,
+  type InMemoryAttendanceRepository,
+} from "@/lib/repositories/in-memory-attendance-repository";
 import { createInMemoryAvailabilityRepository } from "@/lib/repositories/in-memory-availability-repository";
 import type { DraftCooldownRepository } from "@/lib/repositories/draft-cooldown-repository";
 import type { DraftRunRepository } from "@/lib/repositories/draft-run-repository";
@@ -11,6 +14,7 @@ import { createInMemoryDraftRunRepository } from "@/lib/repositories/in-memory-d
 import { createInMemoryEventRepository } from "@/lib/repositories/in-memory-event-repository";
 import { createInMemoryInvitationRepository } from "@/lib/repositories/in-memory-invitation-repository";
 import type { InvitationRepository } from "@/lib/repositories/invitation-repository";
+import { createPrismaAttendanceRepository } from "@/lib/repositories/prisma-attendance-repository";
 import { createPrismaInvitationRepository } from "@/lib/repositories/prisma-invitation-repository";
 import { createInMemoryShiftRepository } from "@/lib/repositories/in-memory-shift-repository";
 import { createPrismaAvailabilityRepository } from "@/lib/repositories/prisma-availability-repository";
@@ -26,6 +30,7 @@ import { createInMemoryUserRepository } from "@/lib/repositories/in-memory-user-
 import type { OrgRepository } from "@/lib/repositories/org-repository";
 import { createPrismaOrgRepository } from "@/lib/repositories/prisma-org-repository";
 import { createPrismaShiftRepository } from "@/lib/repositories/prisma-shift-repository";
+import { CHECK_IN_DEMO_EVENT, checkInDemoAt } from "@/lib/repositories/seed-check-in-demo";
 import { seedAttendance } from "@/lib/repositories/seed-attendance";
 import { seedAvailability } from "@/lib/repositories/seed-availability";
 import { DRAFT_DEMO_ORG, draftDemoAt, draftDemoEvents } from "@/lib/repositories/seed-draft-demo";
@@ -52,6 +57,7 @@ const cache = globalThis as unknown as {
   eventRepository?: EventRepository;
   availabilityRepository?: AvailabilityRepository;
   attendanceRepository?: AttendanceRepository;
+  inMemoryAttendanceRepository?: InMemoryAttendanceRepository;
   draftRunRepository?: DraftRunRepository;
   invitationRepository?: InvitationRepository;
   draftCooldownRepository?: DraftCooldownRepository;
@@ -67,10 +73,17 @@ const cache = globalThis as unknown as {
 export function getShiftRepository(): ShiftRepository {
   cache.shiftRepository ??= process.env.DATABASE_URL
     ? createPrismaShiftRepository(getPrismaClient())
-    : createInMemoryShiftRepository([
-        ...seedShifts,
-        ...draftDemoAt(new Date().toISOString()).shifts,
-      ]);
+    : createInMemoryShiftRepository(
+        [
+          ...seedShifts,
+          ...draftDemoAt(new Date().toISOString()).shifts,
+          ...checkInDemoAt(new Date().toISOString()).shifts,
+        ],
+        {
+          hasCheckedIn: (shiftId, volunteerId) =>
+            inMemoryAttendance().hasRecord(shiftId, volunteerId),
+        },
+      );
   return cache.shiftRepository;
 }
 
@@ -104,7 +117,7 @@ export function getOrgRepository(): OrgRepository {
 export function getEventRepository(): EventRepository {
   cache.eventRepository ??= process.env.DATABASE_URL
     ? createPrismaEventRepository(getPrismaClient())
-    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents]);
+    : createInMemoryEventRepository([...seedEvents, ...draftDemoEvents, CHECK_IN_DEMO_EVENT]);
   return cache.eventRepository;
 }
 
@@ -119,14 +132,22 @@ export function getAvailabilityRepository(): AvailabilityRepository {
   return cache.availabilityRepository;
 }
 
-/**
- * The app's attendance repository (read-only). Without a database it serves the demo seed. With one it
- * returns no records: there is no attendance table until #18 adds it and a Prisma version of this interface.
- */
-export function getAttendanceRepository(): AttendanceRepository {
-  cache.attendanceRepository ??= createInMemoryAttendanceRepository(
-    process.env.DATABASE_URL ? [] : seedAttendance,
+/** Without a database, attendance lives in one in-memory store that the shift repository's withdraw also reads. */
+function inMemoryAttendance(): InMemoryAttendanceRepository {
+  cache.inMemoryAttendanceRepository ??= createInMemoryAttendanceRepository(
+    [...seedAttendance, ...checkInDemoAt(new Date().toISOString()).attendance],
+    {
+      getShift: (id) => getShiftRepository().get(id),
+    },
   );
+  return cache.inMemoryAttendanceRepository;
+}
+
+/** The app's attendance repository (issue #18), chosen the same way as the shift repository. */
+export function getAttendanceRepository(): AttendanceRepository {
+  cache.attendanceRepository ??= process.env.DATABASE_URL
+    ? createPrismaAttendanceRepository(getPrismaClient())
+    : inMemoryAttendance();
   return cache.attendanceRepository;
 }
 

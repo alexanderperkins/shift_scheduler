@@ -46,6 +46,23 @@ describe("organizer event page", () => {
     expect(html).not.toContain('data-shift-id="shift-sorting"');
   });
 
+  it("lists the event's attendance, with Confirm hours only on checked-out, unconfirmed records", async () => {
+    const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
+    const section =
+      html.match(/<section[^>]*data-section="attendance"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const item = (id: string) =>
+      section.match(new RegExp(`<li[^>]*data-attendance-id="${id}"[\\s\\S]*?</li>`))?.[0] ?? "";
+
+    // Seed: vol-ana confirmed on shift-setup, pending on shift-tickets; vol-ben confirmed on shift-tickets.
+    expect(item("att-ana-setup")).toContain("Confirmed");
+    expect(item("att-ana-setup")).not.toContain("Confirm hours");
+    expect(item("att-ana-tickets")).toContain("Checked out");
+    expect(item("att-ana-tickets")).toMatch(/<button[^>]*>Confirm hours<\/button>/);
+    expect(item("att-ana-tickets")).toMatch(
+      /<input[^>]*type="hidden"[^>]*name="recordId"[^>]*value="att-ana-tickets"/,
+    );
+  });
+
   it("hides the shift form by default and offers an Add shift link instead", async () => {
     const html = renderToStaticMarkup(await renderEventPage("spring-fair"));
 

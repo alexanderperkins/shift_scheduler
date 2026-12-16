@@ -1,5 +1,5 @@
 // Core shared schema (issue #0): User, Org, Membership, Event, Shift, ShiftAssignment.
-// Feature tables (Signup, CheckIn, DraftRun) are added by their own issues (DraftRun came with #16); Auth.js tables came with #11, Availability with #13.
+// Feature tables (Signup, Attendance, DraftRun) are added by their own issues (DraftRun came with #16, Attendance with #18); Auth.js tables came with #11, Availability with #13.
 // Rule: only edit the models your issue owns; add a new migration instead of editing an old one.
 
 generator client {
@@ -281,4 +281,24 @@ model Notification {
 model DraftCooldown {
   eventId   String   @id
   startedAt DateTime @db.Timestamptz(3)
+}
+
+/// One volunteer's check-in and check-out on a shift (issue #18): at most one per volunteer and shift.
+/// Mirrors `AttendanceRecord` in src/lib/domain/attendance.ts, where `confirmed` is
+/// `confirmedById != null`. volunteerId, shiftId and confirmedById are plain ids, not relations, so
+/// the shared User, Shift and ShiftAssignment models stay unchanged and a record outlives its
+/// assignment. Only confirmed, checked-out records count toward service hours.
+model Attendance {
+  id            String    @id @default(cuid())
+  volunteerId   String
+  shiftId       String
+  checkIn       DateTime  @db.Timestamptz(3)
+  checkOut      DateTime? @db.Timestamptz(3)
+  confirmedById String?
+  confirmedAt   DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([volunteerId, shiftId])
+  @@index([volunteerId, checkIn])
+  @@index([shiftId])
 }

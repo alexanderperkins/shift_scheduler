@@ -46,6 +46,15 @@ export interface AssignmentTx {
       where: { shiftId_userId: { shiftId: string; userId: string } };
     }): Promise<unknown>;
   };
+  attendance: AttendanceLookup;
+}
+
+/** Reads whether a volunteer has an attendance record (has checked in) on a shift. */
+export interface AttendanceLookup {
+  findUnique(args: {
+    where: { volunteerId_shiftId: { volunteerId: string; shiftId: string } };
+    select: { id: true };
+  }): Promise<{ id: string } | null>;
 }
 
 /** The slice of PrismaClient this repository needs. Tests pass a fake; the app passes the real client. */
@@ -109,6 +118,19 @@ export async function lockVolunteerAndShift(
   return Array.isArray(shifts) && shifts.length > 0;
 }
 
+/** True when the volunteer has an attendance record on the shift, read inside the caller's transaction. */
+export async function hasCheckedIn(
+  tx: { attendance: AttendanceLookup },
+  volunteerId: string,
+  shiftId: string,
+): Promise<boolean> {
+  const row = await tx.attendance.findUnique({
+    where: { volunteerId_shiftId: { volunteerId, shiftId } },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
 export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository {
   return {
     async listAll() {
@@ -159,7 +181,8 @@ export function createPrismaShiftRepository(db: ShiftRowSource): ShiftRepository
           return { allowed: false, reason: "unknown-shift" } as const;
         }
         const row = await tx.shift.findUnique({ where: { id: shiftId }, include });
-        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now);
+        const checkedIn = await hasCheckedIn(tx, volunteerId, shiftId);
+        const check = checkWithdraw(row ? toShift(row) : null, volunteerId, now, checkedIn);
         if (check.allowed) {
           await tx.shiftAssignment.delete({
             where: { shiftId_userId: { shiftId, userId: volunteerId } },

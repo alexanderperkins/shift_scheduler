@@ -63,14 +63,20 @@ export function inviteMessage(result: InviteResult): string {
   }
 }
 
+const REMOVE_BLOCKED: Readonly<
+  Record<Extract<RemoveResult, { status: "blocked" }>["reason"], string>
+> = {
+  "shift-started": "The shift has started, so nobody can be removed.",
+  "checked-in": "They have checked in, so they can't be removed.",
+  "not-assigned": "They are not on this shift.",
+};
+
 export function removeMessage(result: RemoveResult): string {
   switch (result.status) {
     case "removed":
       return "Removed. They have been notified.";
     case "blocked":
-      return result.reason === "shift-started"
-        ? "The shift has started, so nobody can be removed."
-        : "They are not on this shift.";
+      return REMOVE_BLOCKED[result.reason];
     case "forbidden":
       return FORBIDDEN;
     case "not-found":

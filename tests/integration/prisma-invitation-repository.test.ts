@@ -43,6 +43,8 @@ type Db = {
   published: string[];
   draftRuns: { id: string; publishedAt: Date | null }[];
   locks: string[];
+  /** `${volunteerId}@${shiftId}` for each attendance record. */
+  checkedIn: string[];
 };
 
 /** A tiny fake database: just enough of Prisma's behavior for these queries. */
@@ -54,6 +56,7 @@ function fakeSource(start: Partial<Db> = {}): { source: InvitationRowSource; db:
     published: [],
     draftRuns: [],
     locks: [],
+    checkedIn: [],
     ...start,
   };
   let n = 0;
@@ -115,6 +118,12 @@ function fakeSource(start: Partial<Db> = {}): { source: InvitationRowSource; db:
       async create(args) {
         db.notifications.push({ id: `note-${++n}`, read: false, ...args.data });
         return {};
+      },
+    },
+    attendance: {
+      async findUnique(args) {
+        const { volunteerId, shiftId } = args.where.volunteerId_shiftId;
+        return db.checkedIn.includes(`${volunteerId}@${shiftId}`) ? { id: "att-1" } : null;
       },
     },
     event: {
@@ -336,6 +345,24 @@ describe("Prisma InvitationRepository", () => {
         createdAt: BEFORE,
       },
     ]);
+  });
+
+  it("does not remove a volunteer who has checked in", async () => {
+    const { source, db } = fakeSource({
+      shifts: [shiftRow("s1", "09:00", "11:00", ["vol-a"])],
+      checkedIn: ["vol-a@s1"],
+    });
+
+    expect(
+      await createPrismaInvitationRepository(source).removeVolunteer(
+        "s1",
+        "vol-a",
+        "user-organizer",
+        BEFORE.toISOString(),
+      ),
+    ).toEqual({ allowed: false, reason: "checked-in" });
+    expect(db.shifts[0].assignments).toEqual([{ userId: "vol-a" }]);
+    expect(db.notifications).toEqual([]);
   });
 
   it("leaves no notice when the volunteer was not on the shift", async () => {

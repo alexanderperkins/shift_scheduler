@@ -92,15 +92,47 @@ describe("volunteer shifts page", () => {
   });
 
   it("offers Withdraw on my shifts and Sign up on the others, each posting only the shift id", async () => {
+    // vol-ben has no attendance record on shift-info-booth (vol-ana's seed records would block Withdraw).
+    vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-ben"));
     const html = await render();
 
-    const mine = rowHtml(html, "shift-setup");
+    const mine = rowHtml(html, "shift-info-booth");
     expect(isDisabled(mine, "Withdraw")).toBe(false);
     expect(mine).toContain("Signed up");
-    expect(mine).toMatch(/<input[^>]*type="hidden"[^>]*name="shiftId"[^>]*value="shift-setup"/);
+    expect(mine).toMatch(
+      /<input[^>]*type="hidden"[^>]*name="shiftId"[^>]*value="shift-info-booth"/,
+    );
 
-    const open = rowHtml(html, "shift-info-booth");
+    const open = rowHtml(html, "shift-setup");
     expect(isDisabled(open, "Sign up")).toBe(false);
+  });
+
+  it("disables Withdraw on a shift I have checked in to", async () => {
+    // vol-ana's seed attendance includes a record on shift-setup.
+    const html = await render();
+
+    expect(isDisabled(rowHtml(html, "shift-setup"), "Withdraw")).toBe(true);
+  });
+
+  it("offers Check in on my shift once the window opens, posting only the shift id", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(volunteer("vol-ben"));
+    // 15:50 UTC on Apr 17, 2027: shift-info-booth (vol-ben's, 16:00–19:00, no record) opens for check-in.
+    vi.setSystemTime(new Date("2027-04-17T15:50:00.000Z"));
+
+    const row = myRowHtml(await render(), "shift-info-booth");
+
+    expect(row).toMatch(/<button[^>]*>Check in<\/button>/);
+    expect(row).toMatch(/<input[^>]*type="hidden"[^>]*name="shiftId"[^>]*value="shift-info-booth"/);
+  });
+
+  it("shows confirmed hours and a CSV download link", async () => {
+    vi.setSystemTime(new Date(AFTER_ALL_SEED_SHIFTS));
+
+    const html = await render();
+
+    // vol-ana: shift-setup confirmed, 12:55–15:05 clamped to 13:00–15:00.
+    expect(html).toContain("Confirmed service hours: 2 h 0 min");
+    expect(html).toMatch(/<a[^>]*href="\/volunteer\/hours.csv"[^>]*>Download CSV<\/a>/);
   });
 
   it("disables Sign up on a full shift", async () => {

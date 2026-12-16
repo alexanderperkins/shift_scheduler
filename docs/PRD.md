@@ -41,6 +41,7 @@ id, eventId, start, end, minStaff, maxStaff, cancelled, assignedVolunteerIds
 ## Volunteer withdraw rules
 - A volunteer can withdraw only from a shift they are assigned to
 - Withdrawal is blocked once the shift has started (at or after its start time)
+- Withdrawal is blocked once the volunteer has checked in to the shift (check-in opens 15 minutes before start); this also stops an organizer from removing them
 - Withdrawing from a cancelled shift that has not started is allowed
 - Only a volunteer of the shift's org can sign up or withdraw, and only themselves
 
@@ -49,6 +50,14 @@ Database, login, and deployment come later in P3.
 
 ## Attendance record fields
 id, volunteerId, shiftId, checkIn, checkOut, confirmed
+
+## Check-in rules
+- A volunteer can check in only to their own assignment, on a shift that is not cancelled
+- Check-in opens 15 minutes before the shift starts and closes when it ends (half-open: at the end time it is closed)
+- A volunteer has at most one attendance record per shift, so they check in once
+- A volunteer can check out only of their own open record, not before its check-in; a late check-out is allowed (hours clamp it)
+- An organizer or org admin of the event's org confirms a record, once, and only after check-out
+- A volunteer can download a CSV of their own confirmed hours only
 
 ## Service hours rules
 - Only records an organizer has confirmed, with both a check-in and a check-out, count

@@ -29,7 +29,7 @@ export type SignupResult =
 /** The outcome of a withdrawal. Anything but "withdrawn" means nothing was written. */
 export type WithdrawResult =
   | { readonly status: "withdrawn"; readonly shiftId: string }
-  | { readonly status: "blocked"; readonly reason: "not-assigned" | "shift-started" }
+  | { readonly status: "blocked"; readonly reason: "not-assigned" | "shift-started" | "checked-in" }
   | { readonly status: "forbidden" }
   | { readonly status: "not-found" };
 

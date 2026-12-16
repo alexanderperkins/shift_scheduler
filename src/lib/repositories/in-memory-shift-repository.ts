@@ -11,11 +11,13 @@ function copyShift(shift: Shift): Shift {
 export type InMemoryOptions = {
   /** Makes ids for new rows. Tests inject a counter so ids are deterministic. */
   newId?: () => string;
+  /** True when the volunteer has checked in to the shift (issue #18). Synchronous, so withdraw stays atomic. */
+  hasCheckedIn?: (shiftId: string, volunteerId: string) => boolean;
 };
 
 export function createInMemoryShiftRepository(
   seed: readonly Shift[],
-  { newId = () => crypto.randomUUID() }: InMemoryOptions = {},
+  { newId = () => crypto.randomUUID(), hasCheckedIn = () => false }: InMemoryOptions = {},
 ): ShiftRepository {
   const shifts = new Map(seed.map((shift) => [shift.id, copyShift(shift)]));
 
@@ -71,7 +73,12 @@ export function createInMemoryShiftRepository(
       return check;
     },
     async withdraw(shiftId, volunteerId, now) {
-      const check = checkWithdraw(shifts.get(shiftId) ?? null, volunteerId, now);
+      const check = checkWithdraw(
+        shifts.get(shiftId) ?? null,
+        volunteerId,
+        now,
+        hasCheckedIn(shiftId, volunteerId),
+      );
       if (check.allowed) {
         replace(shiftId, (shift) => ({
           ...shift,

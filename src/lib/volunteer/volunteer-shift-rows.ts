@@ -1,4 +1,5 @@
 import type { AttendanceRecord } from "@/lib/domain/attendance";
+import { canCheckIn, canCheckOut } from "@/lib/domain/check-in";
 import { byStartThenId } from "@/lib/domain/conflicts";
 import type { OrgEvent } from "@/lib/domain/event";
 import { hoursStatus, type HoursStatus } from "@/lib/domain/hours-status";
@@ -20,7 +21,30 @@ export type VolunteerShiftRow = {
   readonly ended: boolean;
   /** The volunteer's hours status, set only on their ended shifts. */
   readonly hours: HoursStatus | null;
+  /** True once the volunteer has a record on this shift (then they can't withdraw). */
+  readonly checkedIn: boolean;
+  /** The attendance button to offer the volunteer on this shift, if any (issue #18). */
+  readonly attendanceAction: "check-in" | "check-out" | null;
 };
+
+/** Whether the volunteer has checked in to their shift, and which attendance button applies now. */
+function attendanceFor(
+  shift: Shift,
+  mine: boolean,
+  attendance: readonly AttendanceRecord[],
+  volunteerId: string,
+  now: string,
+): Pick<VolunteerShiftRow, "checkedIn" | "attendanceAction"> {
+  if (!mine) return { checkedIn: false, attendanceAction: null };
+  const record =
+    attendance.find((r) => r.volunteerId === volunteerId && r.shiftId === shift.id) ?? null;
+  const user = { id: volunteerId };
+  if (canCheckOut(record, user, now).allowed) {
+    return { checkedIn: true, attendanceAction: "check-out" };
+  }
+  const canStart = canCheckIn({ volunteerId, shift, attendance: record }, user, now).allowed;
+  return { checkedIn: record !== null, attendanceAction: canStart ? "check-in" : null };
+}
 
 /**
  * The rows for `volunteerId`, ordered by start then id, from shifts of the given events.
@@ -63,6 +87,7 @@ export function volunteerShiftRows(
         cancelled: shift.cancelled,
         ended,
         hours: mine && ended ? hoursStatus(attendance, volunteerId, shift.id) : null,
+        ...attendanceFor(shift, mine, attendance, volunteerId, now),
       };
     });
 }

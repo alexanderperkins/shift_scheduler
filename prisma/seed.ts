@@ -7,6 +7,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type EventCategory } from "../src/generated/prisma/client";
 import { seedAvailability } from "../src/lib/repositories/seed-availability";
+import { CHECK_IN_DEMO_EVENT, checkInDemoAt } from "../src/lib/repositories/seed-check-in-demo";
 import {
   DRAFT_DEMO_ORG,
   draftDemoAt,
@@ -117,9 +118,21 @@ async function main(): Promise<void> {
     });
   }
 
-  // Re-seeding after the demo dates pass moves the Draft Test Club shifts forward (draftDemoAt).
+  // Check-in demo (#18): one event in Draft Test Club whose shifts sit around the time of seeding.
+  {
+    const { id, orgId, name, category, address, description, status } = CHECK_IN_DEMO_EVENT;
+    await prisma.event.upsert({
+      where: { id },
+      update: {},
+      create: { id, orgId, name, category, address, description, status: status ?? "DRAFT" },
+    });
+  }
+
+  // Re-seeding after the demo dates pass moves the Draft Test Club shifts forward (draftDemoAt), and
+  // places the check-in demo shifts around now again (checkInDemoAt).
   const draftDemo = draftDemoAt(new Date().toISOString());
-  for (const shift of [...seedShifts, ...draftDemo.shifts]) {
+  const checkInDemo = checkInDemoAt(new Date().toISOString());
+  for (const shift of [...seedShifts, ...draftDemo.shifts, ...checkInDemo.shifts]) {
     const data = {
       eventId: shift.eventId,
       start: new Date(shift.start),
@@ -139,6 +152,20 @@ async function main(): Promise<void> {
     });
   }
 
+  // Only the check-in demo's record: seed-attendance.ts sits on 2027 shifts that haven't happened yet.
+  // Re-seeding resets it to checked out and unconfirmed.
+  for (const { id, volunteerId, shiftId, checkIn, checkOut } of checkInDemo.attendance) {
+    const data = {
+      volunteerId,
+      shiftId,
+      checkIn: new Date(checkIn),
+      checkOut: checkOut ? new Date(checkOut) : null,
+      confirmedById: null,
+      confirmedAt: null,
+    };
+    await prisma.attendance.upsert({ where: { id }, update: data, create: { id, ...data } });
+  }
+
   for (const { id, volunteerId, start, end } of [...seedAvailability, ...draftDemo.availability]) {
     const data = { userId: volunteerId, start: new Date(start), end: new Date(end) };
     await prisma.availability.upsert({ where: { id }, update: data, create: { id, ...data } });
@@ -146,8 +173,9 @@ async function main(): Promise<void> {
 
   console.log(
     `Seeded 2 orgs, ${users.length + draftDemoUsers.length} users, ` +
-      `${events.length + draftDemoEvents.length} events, ` +
-      `${seedShifts.length + draftDemo.shifts.length} shifts, ` +
+      `${events.length + draftDemoEvents.length + 1} events, ` +
+      `${seedShifts.length + draftDemo.shifts.length + checkInDemo.shifts.length} shifts, ` +
+      `${checkInDemo.attendance.length} attendance records, ` +
       `${seedAvailability.length + draftDemo.availability.length} availability windows.`,
   );
 }

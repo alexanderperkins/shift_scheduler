@@ -37,6 +37,75 @@ function makeShift(id: string, start: string, overrides: Partial<Shift> = {}): S
   };
 }
 
+describe("volunteerShiftRows attendance", () => {
+  const START = "2026-12-05T12:10:00.000Z";
+  const mine = (overrides: Partial<Shift> = {}) =>
+    makeShift("s1", START, { assignedVolunteerIds: [ME], ...overrides });
+  const open = (overrides: Partial<AttendanceRecord> = {}) =>
+    attendance("r1", {
+      checkIn: "2026-12-05T11:58:00.000Z",
+      checkOut: null,
+      confirmed: false,
+      ...overrides,
+    });
+
+  it("offers check-in on my shift once the window opens, 15 minutes before start", () => {
+    const [row] = volunteerShiftRows([mine()], events, ME, NOW);
+
+    expect(row).toMatchObject({ checkedIn: false, attendanceAction: "check-in" });
+  });
+
+  it("offers nothing more than 15 minutes before start", () => {
+    const [row] = volunteerShiftRows(
+      [mine({ start: "2026-12-05T12:16:00.000Z" })],
+      events,
+      ME,
+      NOW,
+    );
+
+    expect(row).toMatchObject({ checkedIn: false, attendanceAction: null });
+  });
+
+  it("offers check-out once I have checked in", () => {
+    const [row] = volunteerShiftRows([mine()], events, ME, NOW, [open()]);
+
+    expect(row).toMatchObject({ checkedIn: true, attendanceAction: "check-out" });
+  });
+
+  it("offers nothing after I checked out", () => {
+    const [row] = volunteerShiftRows([mine()], events, ME, NOW, [open({ checkOut: NOW })]);
+
+    expect(row).toMatchObject({ checkedIn: true, attendanceAction: null });
+  });
+
+  it("still offers check-out on an ended shift I forgot to check out of", () => {
+    const [row] = volunteerShiftRows(
+      [mine({ start: "2026-12-05T08:00:00.000Z", end: PAST_END })],
+      events,
+      ME,
+      NOW,
+      [open({ checkIn: "2026-12-05T08:00:00.000Z" })],
+    );
+
+    expect(row).toMatchObject({ ended: true, checkedIn: true, attendanceAction: "check-out" });
+  });
+
+  it("ignores another volunteer's record and offers nothing on shifts that aren't mine", () => {
+    const rows = volunteerShiftRows(
+      [mine(), makeShift("s2", START, { assignedVolunteerIds: ["vol-b"] })],
+      events,
+      ME,
+      NOW,
+      [open({ volunteerId: "vol-b" }), open({ id: "r2", volunteerId: "vol-b", shiftId: "s2" })],
+    );
+
+    expect(rows.map((r) => [r.shiftId, r.checkedIn, r.attendanceAction])).toEqual([
+      ["s1", false, "check-in"],
+      ["s2", false, null],
+    ]);
+  });
+});
+
 describe("volunteerShiftRows", () => {
   it("gives each shift its event name, spots left and whether it is mine, started, cancelled or ended", () => {
     const rows = volunteerShiftRows(
@@ -62,6 +131,8 @@ describe("volunteerShiftRows", () => {
         cancelled: false,
         ended: false,
         hours: null,
+        checkedIn: false,
+        attendanceAction: "check-in",
       },
       {
         shiftId: "open",
@@ -75,6 +146,8 @@ describe("volunteerShiftRows", () => {
         cancelled: false,
         ended: false,
         hours: null,
+        checkedIn: false,
+        attendanceAction: null,
       },
     ]);
   });

@@ -2,7 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { getEventRepository, getShiftRepository } from "@/lib/repositories";
+import type { ActionFormState } from "@/app/_components/action-form";
+import {
+  getAttendanceRepository,
+  getEventRepository,
+  getShiftRepository,
+} from "@/lib/repositories";
+import { attendanceMessage } from "@/lib/volunteer/attendance-messages";
+import {
+  checkInToShift,
+  checkOutOfShift,
+  type VolunteerAttendanceDeps,
+} from "@/lib/volunteer/attendance-service";
 import {
   signUpForShift,
   withdrawFromShift,
@@ -46,4 +57,32 @@ export async function withdrawAction(
   const result = await withdrawFromShift(await deps(), formData.get("shiftId"));
   if (result.status === "withdrawn") refresh();
   return result;
+}
+
+async function attendanceDeps(): Promise<VolunteerAttendanceDeps> {
+  return { ...(await deps()), attendance: getAttendanceRepository() };
+}
+
+/** Checks the current user in to a shift (issue #18); the rules and role check live in attendance-service.ts. */
+export async function checkInAction(
+  _prev: ActionFormState,
+  formData: FormData,
+): Promise<ActionFormState> {
+  const state = attendanceMessage(
+    await checkInToShift(await attendanceDeps(), formData.get("shiftId")),
+  );
+  if (state.ok) refresh();
+  return state;
+}
+
+/** Checks the current user out of a shift (issue #18). */
+export async function checkOutAction(
+  _prev: ActionFormState,
+  formData: FormData,
+): Promise<ActionFormState> {
+  const state = attendanceMessage(
+    await checkOutOfShift(await attendanceDeps(), formData.get("shiftId")),
+  );
+  if (state.ok) refresh();
+  return state;
 }
